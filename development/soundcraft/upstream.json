@@ -1,9 +1,19 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "app_name": "soundcraft",
   "edition_name": "SoundCraft 47",
-  "soundcraft47_version": "0.21.0-47.1",
-  "versioning_scheme": "<upstream_semver>-47.<patch_revision> (Git tag: soundcraft-v<upstream_semver>-47.<patch_revision>)",
+  "soundcraft47_version": "0.21.0-47.2",
+  "versioning_scheme": "<upstream_semver>-47.<patch_revision> (Git tag: soundcraft-v<upstream_semver>-47.<patch_revision>; binary: SoundCraft 47 v<upstream_semver>-47.<patch_revision>.exe)",
+  "binary_policy": {
+    "location": "development/soundcraft/SoundCraft 47 v0.21.0-47.2.exe",
+    "exact_name_pattern": "<edition_name> v<soundcraft47_version>.exe",
+    "single_latest_only": true,
+    "delete_older_on_upgrade": true,
+    "replace_on_git_pull": true,
+    "sync_script": "scripts/Sync-LatestBinary.ps1",
+    "git_hooks_dir": ".githooks",
+    "forbidden_names": ["*-new.exe", "*-[0-9]{6}.exe", "soundcraft-47.exe", "soundcraft-47-*.exe"]
+  },
   "upstream_repo": "https://github.com/storytold/soundcraft.git",
   "upstream_branch": "main",
   "tested_base_tag": "v0.21.0",
@@ -16,11 +26,14 @@
     "crates/engine/src/cmd/custom_workflow.rs",
     "crates/ui-egui/src/custom_export.rs",
     "crates/ui-egui/src/custom_keymap.rs",
+    "crates/ui-egui/src/custom_plugin_editor.rs",
     "crates/ui-egui/src/custom_ruler_zoom.rs",
     "crates/ui-egui/src/custom_shortcuts.rs",
+    "crates/ui-egui/src/custom_waveform_hd.rs",
     "crates/ui-egui/src/custom_windows.rs",
     "crates/ui-egui/src/edit_window/custom_rulers.rs",
     "crates/ui-egui/src/edit_window/custom_snap.rs",
+    "crates/ui-egui/src/mix_window/custom_insert_drag.rs",
     "assets/app-icon/icon.svg",
     "assets/app-icon/soundcraft.ico",
     "assets/app-icon/soundcraft-1024.png",
@@ -33,8 +46,8 @@
       "file": "patches/001_clipboard_shortcuts.patch",
       "purpose": "Fix Windows Ctrl+X/C/V clipboard dispatch (#1408), cut full span between selected clips, and clear stale selected_clips.",
       "target_files": [
+        "crates/engine/src/cmd/edit.rs",
         "crates/ui-egui/src/lib.rs",
-        "crates/ui-egui/src/app.rs",
         "crates/ui-egui/src/shortcuts.rs"
       ],
       "overlay_files": [
@@ -135,7 +148,7 @@
     },
     {
       "file": "patches/008_branding_47.patch",
-      "purpose": "Brand application window titles, menu/About labels, Windows PE metadata, and version string as SoundCraft 47 (0.21.0-47.1) paired with the 47 icon overlay.",
+      "purpose": "Brand application window titles, menu/About labels, Windows PE metadata, and version string as SoundCraft 47 (0.21.0-47.2) paired with the 47 icon overlay.",
       "target_files": [
         "crates/ui-egui/src/os_window.rs",
         "crates/ui-egui/src/panels/about.rs",
@@ -153,6 +166,43 @@
         "assets/app-icon/hicolor/256x256/apps/ai.storyteller.soundcraft.png"
       ],
       "verify_hint": "cargo test -p soundcraft-ui-egui --lib custom_branding_47"
+    },
+    {
+      "file": "patches/009_hd_streamed_waveform.patch",
+      "purpose": "High-resolution sample-accurate waveform rendering on zoomed-in long disk-streamed audio files (> 8,388,608 samples) using a background StreamedAudio::decode_span tile worker, 65,536-frame tiles with craft_audio::peaks::Peaks, bounded 32 MB LRU cache, and seamless overview fallback.",
+      "target_files": [
+        "crates/ui-egui/src/waveform.rs"
+      ],
+      "overlay_files": [
+        "crates/ui-egui/src/custom_waveform_hd.rs"
+      ],
+      "verify_hint": "cargo test -p soundcraft-ui-egui --lib custom_waveform_hd"
+    },
+    {
+      "file": "patches/010_direct_plugin_editor.patch",
+      "purpose": "Open/toggle third-party VST3/CLAP/AU native GUI editors directly on insert/instrument slot click and on newly inserted third-party plugins (skipping the generic slider wrapper window), while keeping Parameter Sliders one click away in the slot right-click menu and closing all native editors on Hide All Floating Windows.",
+      "target_files": [
+        "crates/ui-egui/src/plugin_windows.rs",
+        "crates/ui-egui/src/app/plugins.rs",
+        "crates/ui-egui/src/mix_window/plugin_menu.rs"
+      ],
+      "overlay_files": [
+        "crates/ui-egui/src/custom_plugin_editor.rs"
+      ],
+      "verify_hint": "cargo test -p soundcraft-ui-egui --lib custom_plugin_editor"
+    },
+    {
+      "file": "patches/011_mixer_insert_drag.patch",
+      "purpose": "Drag-and-drop reordering, swapping, cross-track moving, and Alt+Drag copying of mixer & edit-window insert slots (A-J) in one atomic Undo step while preserving parameters, bypass, preset, and live third-party binary plugin state, with per-viewport multi-monitor drag state, 4 px slop guard, drop highlight, and ghost pill.",
+      "target_files": [
+        "crates/engine/src/cmd/mix.rs",
+        "crates/ui-egui/src/mix_window.rs",
+        "crates/ui-egui/src/mix_window/slots.rs"
+      ],
+      "overlay_files": [
+        "crates/ui-egui/src/mix_window/custom_insert_drag.rs"
+      ],
+      "verify_hint": "cargo test -p soundcraft-ui-egui --lib custom_insert_drag && cargo test -p soundcraft-engine --lib mix"
     }
   ],
   "build_commands": [
@@ -161,12 +211,12 @@
     "powershell -NoProfile -ExecutionPolicy Bypass -File .\\scripts\\Package-Release.ps1"
   ],
   "release_policy": {
-    "binary_storage": "GitHub Releases (never commit built binaries or dist/ in git)",
-    "releases_url": "https://github.com/shahab47/Editor_47/releases",
+    "primary_binary_location": "development/soundcraft/SoundCraft 47 v<version>.exe (single latest version only, tracked in Git so git pull replaces older binaries automatically)",
+    "github_releases_backup": "https://github.com/shahab47/Editor_47/releases",
     "workflow_file": ".github/workflows/release-soundcraft-47.yml",
     "tag_pattern": "soundcraft-v<upstream_semver>-47.<patch_revision>",
     "artifacts": [
-      "soundcraft-47-v<version>-win-x64.exe",
+      "SoundCraft 47 v<version>.exe",
       "soundcraft-47-v<version>-win-x64.zip",
       "SHA256SUMS.txt"
     ]
@@ -174,6 +224,7 @@
   "verify_commands": [
     ".\\check-patches.cmd -Offline",
     "cargo test -p soundcraft-engine --lib custom_workflow",
+    "cargo test -p soundcraft-engine --lib mix",
     "cargo test -p soundcraft-ui-egui --lib"
   ]
 }

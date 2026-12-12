@@ -33,13 +33,25 @@ jobs:
       - name: Checkout Editor_47
         uses: actions/checkout@v4
 
-      - name: Read SoundCraft 47 release metadata
+      - name: Read SoundCraft 47 release metadata & enforce Single-Latest-Binary policy
         id: meta
         run: |
           $cfg = Get-Content -Raw "development/soundcraft/config.json" | ConvertFrom-Json
           $ver = [string]$cfg.soundcraft47_version
+          $edition = if ($cfg.PSObject.Properties["edition_name"] -and $cfg.edition_name) { [string]$cfg.edition_name } else { "SoundCraft 47" }
           $upRef = [string]$cfg.ref
           $upVer = [string]$cfg.upstream_version
+          $exactExe = "$edition v$ver.exe"
+
+          # Verify Single-Latest-Binary policy in development/soundcraft/
+          $repoExes = @(Get-ChildItem -LiteralPath "development/soundcraft" -Filter "*.exe" -File -ErrorAction SilentlyContinue)
+          if ($repoExes.Count -gt 1) {
+            throw "Single-Latest-Binary policy violation: found $($repoExes.Count) executables in development/soundcraft/: $($repoExes.Name -join ', ')"
+          }
+          if ($repoExes.Count -eq 1 -and $repoExes[0].Name -ne $exactExe) {
+            throw "Single-Latest-Binary policy violation: found '$($repoExes[0].Name)', expected exact name '$exactExe'."
+          }
+
           $tag = if ("${{ github.event_name }}" -eq "push" -and "${{ github.ref_type }}" -eq "tag") {
             "${{ github.ref_name }}"
           } elseif ("${{ inputs.tag }}" -ne "") {
@@ -48,10 +60,12 @@ jobs:
             "soundcraft-v$ver"
           }
           "version=$ver"             | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "edition=$edition"         | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "exact_exe=$exactExe"      | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "tag=$tag"                 | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "upstream_ref=$upRef"      | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "upstream_version=$upVer"  | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          Write-Host "Building SoundCraft 47 v$ver (tag: $tag, upstream: $upVer @ $upRef)"
+          Write-Host "Building $edition v$ver (binary: $exactExe, tag: $tag, upstream: $upVer @ $upRef)"
 
       - name: Install Rust stable toolchain (MSVC x64)
         uses: dtolnay/rust-toolchain@stable
@@ -91,22 +105,22 @@ jobs:
           $ver   = "${{ steps.meta.outputs.version }}"
           $upVer = "${{ steps.meta.outputs.upstream_version }}"
           $upRef = "${{ steps.meta.outputs.upstream_ref }}"
-          $sums  = (Get-Content -Raw "development/soundcraft/dist/release/SHA256SUMS.txt").Trim()
-          $exe   = "soundcraft-47-v$ver-win-x64.exe"
+          $exe   = "${{ steps.meta.outputs.exact_exe }}"
           $zip   = "soundcraft-47-v$ver-win-x64.zip"
+          $sums  = (Get-Content -Raw "development/soundcraft/dist/release/SHA256SUMS.txt").Trim()
           $bt    = [char]96
           $fence = "$bt$bt$bt"
           $lines = @(
             "## SoundCraft 47 - v$ver (Windows x64)"
             ""
-            "Built from upstream [${bt}storytold/soundcraft${bt}](https://github.com/storytold/soundcraft) ${bt}v$upVer${bt} (${bt}$upRef${bt}) using the 8 independent patches in ${bt}development/soundcraft/${bt}."
+            "Built from upstream [${bt}storytold/soundcraft${bt}](https://github.com/storytold/soundcraft) ${bt}v$upVer${bt} (${bt}$upRef${bt}) using the 11 independent patches in ${bt}development/soundcraft/${bt}."
             ""
             "### Direct Download"
-            "- **${bt}$exe${bt}** - Ready-to-run Windows x64 executable (no installation required)"
-            "- **${bt}$zip${bt}** - Compressed portable archive (~25 MB, includes ${bt}soundcraft-47.exe${bt} + ${bt}build-info.json${bt})"
+            "- **${bt}$exe${bt}** - Ready-to-run Windows x64 executable (also tracked directly in ${bt}development/soundcraft/$exe${bt} so ${bt}git pull${bt} keeps it up to date)"
+            "- **${bt}$zip${bt}** - Compressed portable archive (~25 MB, includes ${bt}$exe${bt} + ${bt}build-info.json${bt})"
             "- **${bt}SHA256SUMS.txt${bt}** - SHA-256 verification checksums"
             ""
-            "### Included Patches (8 Independent Patches)"
+            "### Included Patches (11 Independent Patches)"
             "1. ${bt}001_clipboard_shortcuts.patch${bt}: Windows Ctrl+X/C/V fix (#1408) + full-span clip cut"
             "2. ${bt}002_custom_workflow_commands.patch${bt}: Select From Event to End/Start (group-aware), single-track atomic Remove Gaps, persistent Export Range (.scraft + ruler band + Bounce Mix/Stems)"
             "3. ${bt}003_multimonitor_windows.patch${bt}: Native OS separate Mix window with persisted monitor geometry, bidirectional Ctrl+= focus toggle, native floating dock & Transport/Big Counter/Video/Plugin windows"
@@ -115,6 +129,9 @@ jobs:
             "6. ${bt}006_ruler_selector.patch${bt}: Pro Tools-style Ruler View Selector (dropdown + right-click checklist + All/Minimal presets + Alt+Click hide)"
             "7. ${bt}007_magnetic_clip_snap.patch${bt}: Soft magnetic clip & trim snap in SLIP mode (8 px screen radius, start+end+grabbed edges, cross-track + same-track tie-break, cyan guide line, Alt bypass, Options > Magnetic Clip Snap)"
             "8. ${bt}008_branding_47.patch${bt}: SoundCraft 47 window titles, menu/About branding, version metadata, and custom ${bt}47${bt} app icon"
+            "9. ${bt}009_hd_streamed_waveform.patch${bt}: High-resolution sample-accurate waveform rendering on zoomed-in long disk-streamed audio files (65,536-frame background tile worker + 32 MB LRU cache + seamless overview fallback)"
+            "10. ${bt}010_direct_plugin_editor.patch${bt}: Direct native GUI editor open/toggle on third-party VST3/CLAP/AU insert/instrument click and insert pick, with Parameter Sliders in right-click menu"
+            "11. ${bt}011_mixer_insert_drag.patch${bt}: Drag-and-drop move/swap across slots & tracks + Alt+Drag copy (preserving params, bypass, preset & live binary state in 1 Undo step, multi-monitor viewport-safe)"
             ""
             "### SHA-256 Checksums"
             "${fence}text"
@@ -138,8 +155,9 @@ jobs:
         run: |
           $tag = "${{ steps.meta.outputs.tag }}"
           $ver = "${{ steps.meta.outputs.version }}"
+          $exe = "${{ steps.meta.outputs.exact_exe }}"
           $files = @(
-            "development/soundcraft/dist/release/soundcraft-47-v$ver-win-x64.exe",
+            "development/soundcraft/dist/release/$exe",
             "development/soundcraft/dist/release/soundcraft-47-v$ver-win-x64.zip",
             "development/soundcraft/dist/release/SHA256SUMS.txt"
           )

@@ -2,15 +2,20 @@
 
 > این فایل قالب استاندارد برای هر نرم‌افزار متن‌باز داخل `Editor_47/development/<app-name>/` است. هنگام افزودن یک برنامهٔ جدید، پوشهٔ `_template/` را با نام برنامه کپی کنید و تمام بخش‌های زیر را کامل پر کنید.
 
-## ۰. دانلود مستقیم نسخهٔ آماده (بدون نیاز به بیلد)
-- **صفحهٔ رسمی دانلود (GitHub Releases):** [`https://github.com/shahab47/Editor_47/releases`](https://github.com/shahab47/Editor_47/releases)
-- **قانون دائمی:** فایل‌های اجرایی بیلدشده (`.exe` / `.zip`) هرگز داخل گیت کامیت نمی‌شوند؛ همیشه همراه با `SHA256SUMS.txt` روی **GitHub Releases** با تگ `<app-name>-v<upstream>-47.<rev>` منتشر می‌شوند.
+## ۰. اجرای مستقیم آخرین نسخهٔ آماده (بدون نیاز به بیلد)
+- **فایل اجرایی آماده داخل همین پوشه:** `<App Name> 47 v<X.Y.Z>-47.<rev>.exe`
+- **قانون الزامی یک‌نسخهٔ نهایی (Single-Latest-Binary):**
+  - همیشه **دقیقاً یک فایل اجرایی (فقط آخرین نسخه)** با نام دقیق **`<App Name> 47 v<X.Y.Z>-47.<rev>.exe`** داخل همین پوشه نگه داشته می‌شود (هرگز پسوندهای `-new.exe`، تایم‌استمپ یا نام‌های عمومی بدون نسخه مجاز نیستند).
+  - هنگام ساخت نسخهٔ جدیدتر، نسخهٔ قبلی حتماً حذف و جایگزین می‌شود.
+  - هنگام `git pull`، اگر نسخهٔ روی گیت‌هاب جدیدتر باشد، خودکار جایگزین نسخهٔ قبلی در همین پوشه می‌شود *(فعال‌سازی هوک‌ها: `git config core.hooksPath .githooks`)*.
+- **صفحهٔ ریلیزهای پشتیبان (GitHub Releases):** [`https://github.com/shahab47/Editor_47/releases`](https://github.com/shahab47/Editor_47/releases)
 
 ## ۱. مشخصات ریپازیتوری اصلی (Upstream) و نسخه‌گذاری
 - **نام نرم‌افزار پایه:** `<App Name>`
+- **نام رسمی نسخهٔ ۴۷ (`edition_name`):** `<App Name> 47`
 - **آدرس رسمی ریپازیتوری (Upstream):** `https://github.com/<owner>/<repo>.git`
 - **نسخه / تگ / کامیت پایهٔ تست‌شده:** `<vX.Y.Z / commit-hash>`
-- **نسخهٔ فعلی 47:** `<X.Y.Z>-47.1` (قالب تگ: `<app-name>-v<X.Y.Z>-47.<rev>`)
+- **نسخهٔ فعلی 47:** `<X.Y.Z>-47.1` (تگ گیت: `<app-name>-v<X.Y.Z>-47.<rev>` | فایل اجرایی: `<App Name> 47 v<X.Y.Z>-47.<rev>.exe`)
 - **پوشه‌های محلی (ایگنور در گیت):** `upstream_local/`، `build_local/`، `dist/`
 
 ## ۲. فهرست پچ‌ها و طرز کار دقیق آن‌ها
@@ -27,15 +32,18 @@ cd upstream_local
 git checkout <tested_base_tag_or_commit>
 git apply --check ../patches/001_<name>.patch
 git apply ../patches/001_<name>.patch
-# دستورات بیلد و تست برنامه:
+# دستورات بیلد، تست و جایگزینی فایل اجرایی نهایی `<App Name> 47 v<X.Y.Z>-47.<rev>.exe` (و حذف نسخهٔ قبلی):
 # ...
 ```
 
-## ۴. انتشار نسخهٔ جدید روی GitHub Releases
-1. نسخه را در `config.json`، `upstream.json` و `CHANGELOG.md` به‌روز کنید.
-2. با `git status --short` از نبود پوشه‌های `*_local/` و `dist/` مطمئن شوید.
-3. تگ نسخه را بزنید و پوش کنید تا ورک‌فلو `.github/workflows/release-<app-name>-47.yml` نسخهٔ بیلدشده را خودکار روی **GitHub Releases** منتشر کند:
+## ۴. انتشار نسخهٔ جدید (جایگزینی در پوشه + گیت‌هاب + GitHub Releases)
+1. نسخه را در `config.json`، `upstream.json`، `CHANGELOG.md` و `README.md` به‌روز کنید.
+2. بیلد بگیرید تا فایل اجرایی جدید با نام دقیق `<App Name> 47 v<X.Y.Z>-47.<rev>.exe` ساخته و فایل نسخهٔ قدیمی‌تر حذف شود.
+3. با `git status --short` مطمئن شوید فقط یک `.exe` جدید موجود است و هیچ پوشهٔ `*_local/` یا `dist/` در گیت نیست.
+4. کامیت کرده، تگ نسخه را بزنید و پوش کنید:
 ```powershell
+git add development/<app-name>/
+git commit -m "development/<app-name>: release <App Name> 47 v<X.Y.Z>-47.<rev>"
 git tag -a "<app-name>-v<X.Y.Z>-47.<rev>" -m "<App Name> 47 v<X.Y.Z>-47.<rev>"
 git push origin main --tags
 ```

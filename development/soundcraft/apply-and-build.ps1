@@ -2,7 +2,8 @@
 .SYNOPSIS
     Downloads/updates upstream SoundCraft (pinned commit, branch, or release tag), overlays custom
     modules & SoundCraft 47 icons, validates & applies patches, runs tests, embeds Windows manifest
-    and multi-size 47 icon, and outputs .\dist\soundcraft-47.exe.
+    and multi-size 47 icon, and installs the exact versioned binary "SoundCraft 47 v<version>.exe"
+    directly inside the app folder (replacing any older version).
 
 .EXAMPLE
     .\apply-and-build.ps1
@@ -57,8 +58,9 @@ function Resolve-WorkspacePath {
 $UpstreamBaseDir = Resolve-WorkspacePath (Get-ConfigValue "upstream_dir" "upstream")
 $BuildDir        = Resolve-WorkspacePath (Get-ConfigValue "build_dir" "build-src")
 $TargetDir       = Resolve-WorkspacePath (Get-ConfigValue "cargo_target_dir" ".cargo-target")
-$Version47       = Get-ConfigValue "soundcraft47_version" "0.21.0-47.1"
-$BinaryName      = Get-ConfigValue "binary_name" "soundcraft-47.exe"
+$EditionName     = Get-ConfigValue "edition_name" "SoundCraft 47"
+$Version47       = Get-ConfigValue "soundcraft47_version" "0.21.0-47.2"
+$BinaryName      = "$EditionName v$Version47.exe"
 
 function Resolve-TargetRef {
     if ($LatestRelease) {
@@ -273,43 +275,38 @@ try {
 $DistDir = Join-Path $Workspace "dist"
 New-Item -ItemType Directory -Force -Path $DistDir | Out-Null
 $builtExe = Join-Path $TargetDir "$profileName\soundcraft.exe"
-$distExe = Join-Path $DistDir $BinaryName
 if (-not (Test-Path $builtExe)) {
     throw "Expected binary not found at $builtExe"
 }
-$baseName = [System.IO.Path]::GetFileNameWithoutExtension($BinaryName)
-$outExe = $distExe
-$candidates = @($distExe, (Join-Path $DistDir "$baseName-new.exe"), (Join-Path $DistDir ("$baseName-" + (Get-Date -Format "HHmmss") + ".exe")))
-$copied = $false
-foreach ($cand in $candidates) {
-    try {
-        Copy-Item -LiteralPath $builtExe -Destination $cand -Force
-        $outExe = $cand
-        if ($cand -ne $distExe) {
-            Write-Host "[WARN] $distExe is currently in use (close SoundCraft 47 to replace it). Writing new build to $outExe instead." -ForegroundColor Yellow
-        }
-        $copied = $true
-        break
-    } catch [System.IO.IOException] {
-        continue
-    }
-}
-if (-not $copied) { throw "Could not copy built binary to dist directory." }
 
+# Embed Windows ComCtl v6 + PerMonitorV2 manifest and multi-size 47 icon onto a staging copy first,
+# then install it under the exact versioned name "<EditionName> v<Version>.exe" in $Workspace and
+# remove any older/legacy executables (Editor_47 Single-Latest-Binary policy).
+$stageExe = Join-Path $DistDir "_stage_build.exe"
+Copy-Item -LiteralPath $builtExe -Destination $stageExe -Force
 $BuiltIco = Join-Path $BuildDir "assets\app-icon\soundcraft.ico"
 if (Test-Path -LiteralPath $BuiltIco) {
-    & $EmbedManifestScript -ExePath $outExe -IconPath $BuiltIco
+    & $EmbedManifestScript -ExePath $stageExe -IconPath $BuiltIco
 } else {
-    & $EmbedManifestScript -ExePath $outExe
+    & $EmbedManifestScript -ExePath $stageExe
 }
+
+$SyncBinaryScript = Join-Path $Workspace "scripts\Sync-LatestBinary.ps1"
+$outExe = (& $SyncBinaryScript -AppDir $Workspace -EditionName $EditionName -TargetVersion $Version47 -SourceExe $stageExe) | Select-Object -Last 1
+if ($LASTEXITCODE -ne 0 -or -not $outExe -or -not (Test-Path -LiteralPath $outExe)) {
+    throw "Failed to install exact versioned binary '$BinaryName'."
+}
+Remove-Item -LiteralPath $stageExe -Force -ErrorAction SilentlyContinue
 
 $meta = [PSCustomObject]@{
     repo                 = $Repo
     upstream_ref         = $TargetRef
+    edition_name         = $EditionName
     soundcraft47_version = $Version47
     built_at             = (Get-Date).ToString("o")
     profile              = $profileName
     binary               = $outExe
+    binary_name          = $BinaryName
     overlay_files        = $OverlayFiles
     patches              = $appliedPatches
 }
@@ -317,6 +314,6 @@ $meta | ConvertTo-Json -Depth 4 | Set-Content -Path (Join-Path $DistDir "build-i
 
 Write-Host ""
 Write-Host "================================================================" -ForegroundColor Green
-Write-Host "SUCCESS! SoundCraft 47 v$Version47 built at:" -ForegroundColor Green
+Write-Host "SUCCESS! $EditionName v$Version47 built at:" -ForegroundColor Green
 Write-Host "  $outExe" -ForegroundColor White
 Write-Host "================================================================" -ForegroundColor Green

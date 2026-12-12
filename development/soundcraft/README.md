@@ -1,53 +1,59 @@
 # پچ‌ها و راهنمای کامل **SoundCraft 47** (`development/soundcraft/`)
 
-نسخهٔ شخصی‌سازی‌شدهٔ **SoundCraft** برای ادیت فوق‌سریع پادکست و صدا در **Editor_47**، شامل **۸ پچ مستقل**، **آیکون اختصاصی `47`**، **سیستم بیلد یک‌دستوری روی هر کامپیوتر ویندوز** و **انتشار خودکار فایل اجرایی آماده روی GitHub Releases**.
+نسخهٔ شخصی‌سازی‌شدهٔ **SoundCraft** برای ادیت فوق‌سریع پادکست و صدا در **Editor_47**، شامل **۱۱ پچ مستقل**، **آیکون اختصاصی `47`**، **سیستم بیلد یک‌دستوری روی هر کامپیوتر ویندوز** و **نگهداری مستقیم آخرین فایل اجرایی (`SoundCraft 47 v0.21.0-47.2.exe`) در همین پوشه**.
 
 ---
 
 ## ۰. نصب و اجرای سریع روی هر کامپیوتر جدید (به ساده‌ترین شکل ممکن)
 
-برای استفاده از **SoundCraft 47** روی هر کامپیوتر ویندوز دیگر، **هیچ نیازی به نصب Rust، Git یا کامپایل کردن نیست**؛ فقط این ۳ کار ساده را انجام دهید:
+برای استفاده از **SoundCraft 47** روی هر کامپیوتر ویندوز دیگر، **هیچ نیازی به نصب Rust یا کامپایل کردن نیست**؛ یکی از دو روش زیر را انجام دهید:
 
-### گام ۱ — دانلود مستقیم فایل آماده (`SoundCraft 47 v0.21.0-47.1`)
-- **فایل اجرایی مستقیم بدون نصب (`63.05 MB` — پیشنهادی):**
-  [soundcraft-47-v0.21.0-47.1-win-x64.exe](https://github.com/shahab47/Editor_47/releases/download/soundcraft-v0.21.0-47.1/soundcraft-47-v0.21.0-47.1-win-x64.exe)
-- **نسخهٔ فشرده و سبک‌تر (`24.98 MB` — برای اینترنت کندتر):**
-  [soundcraft-47-v0.21.0-47.1-win-x64.zip](https://github.com/shahab47/Editor_47/releases/download/soundcraft-v0.21.0-47.1/soundcraft-47-v0.21.0-47.1-win-x64.zip) *(فایل را Extract کنید تا `soundcraft-47.exe` بیرون بیاید)*
-- **فایل چک‌سام تایید اصالت:**
-  [SHA256SUMS.txt](https://github.com/shahab47/Editor_47/releases/download/soundcraft-v0.21.0-47.1/SHA256SUMS.txt)
-- **صفحهٔ ریلیز و نسخه‌های جدیدتر:**
-  [SoundCraft 47 v0.21.0-47.1](https://github.com/shahab47/Editor_47/releases/tag/soundcraft-v0.21.0-47.1) | [همهٔ ریلیزها](https://github.com/shahab47/Editor_47/releases)
+### روش ۱ — اگر مخزن `Editor_47` را کلون/آپدیت می‌کنید (ساده‌ترین و خودکارترین روش)
+1. مخزن را بگیرید یا آپدیت کنید و یک‌بار هوک همگام‌سازی را فعال کنید:
+   ```powershell
+   git clone https://github.com/shahab47/Editor_47.git   # یا git pull origin main
+   cd Editor_47
+   git config core.hooksPath .githooks
+   ```
+2. وارد پوشهٔ **`development\soundcraft\`** شوید و فایل **`SoundCraft 47 v0.21.0-47.2.exe`** را مستقیم **دابل‌کلیک** کنید!
+3. هر زمان در آینده نسخهٔ جدیدتری منتشر شود، فقط یک **`git pull`** بزنید تا فایل نسخهٔ قدیمی‌تر خودکار حذف و نسخهٔ جدیدتر در همین پوشه جایگزین شود.
 
-### گام ۲ — اجرا (بدون نیاز به نصب!)
-- فایل `soundcraft-47-v0.21.0-47.1-win-x64.exe` (یا `soundcraft-47.exe` داخل فایل ZIP) را هر جا می‌خواهید (مثلاً دسکتاپ یا یک پوشهٔ دلخواه) کپی کنید و **دابل‌کلیک** کنید.
+### روش ۲ — دانلود مستقیم تکی بدون کلون مخزن (`SoundCraft 47 v0.21.0-47.2`)
+- **فایل اجرایی مستقیم از همین پوشه (`61.03 MB`):**
+  [SoundCraft 47 v0.21.0-47.2.exe](https://github.com/shahab47/Editor_47/raw/main/development/soundcraft/SoundCraft%2047%20v0.21.0-47.2.exe)
+- **صفحهٔ ریلیز (شامل نسخهٔ فشرده `~25 MB` ZIP و `SHA256SUMS.txt`):**
+  [SoundCraft 47 v0.21.0-47.2](https://github.com/shahab47/Editor_47/releases/tag/soundcraft-v0.21.0-47.2) | [همهٔ ریلیزها](https://github.com/shahab47/Editor_47/releases)
+
+### نکات اجرا
 - اگر ویندوز برای بار اول پنجرهٔ آبی `Windows protected your PC` (SmartScreen) را نشان داد، روی **`More info`** و سپس **`Run anyway`** کلیک کنید.
+- برنامه با تایتل **`SoundCraft 47`** و آیکون **`47`** باز می‌شود و تمام ۱۱ شخصی‌سازی و شورتکات‌ها (بخش ۲ و ۳ همین راهنما) از همان لحظهٔ اول فعال هستند.
+- تنظیمات و پروژه‌های شما در همان پوشهٔ استاندارد `%APPDATA%\SoundCraft\` ذخیره می‌شوند؛ هیچ پروژه یا تنظیم قبلی از دست نمی‌رود.
 
-### گام ۳ — آمادهٔ کار!
-- برنامه با تایتل **`SoundCraft 47`** و آیکون **`47`** باز می‌شود و تمام ۸ شخصی‌سازی و شورتکات‌ها (بخش ۲ و ۳ همین راهنما) از همان لحظه اول فعال هستند.
-- تنظیمات و پروژه‌های شما در همان پوشهٔ استاندارد `%APPDATA%\SoundCraft\` ذخیره می‌شوند؛ بنابراین هیچ پروژه یا تنظیم قبلی از دست نمی‌رود.
-- **نسخه‌های بعدی:** هر زمان پچ جدیدی اضافه کردیم یا SoundCraft آپدیت داد، فقط با زدن تگ جدید (مثلاً `soundcraft-v0.21.0-47.2` یا `soundcraft-v0.22.0-47.1`) و `git push origin main --tags` نسخهٔ بعدی خودکار ساخته و در همین صفحهٔ [Releases](https://github.com/shahab47/Editor_47/releases) منتشر می‌شود.
-
-> **قانون دائمی بخش `development/`:** فایل اجرایی بیلدشده هرگز داخل گیت کامیت نمی‌شود (`dist/` و `*_local/` در `.gitignore` مسدودند) تا مخزن گیت همیشه سبک بماند؛ محل رسمی دانلود نسخهٔ بیلدشده همیشه **GitHub Releases** است.
+> **قانون الزامی یک‌نسخهٔ نهایی در پوشهٔ برنامه (Single-Latest-Binary):**
+> 1. فایل اجرایی نهایی باید همیشه مستقیماً داخل `development/soundcraft/` و با نام دقیق **`SoundCraft 47 v<version>.exe`** باشد (مثلاً `SoundCraft 47 v0.21.0-47.2.exe`) — هرگز پسوندهایی مانند `-new.exe`، تایم‌استمپ یا نام عمومی `soundcraft-47.exe` مجاز نیستند.
+> 2. فقط **یک نسخه (جدیدترین نسخه)** در پوشه نگه داشته می‌شود: هنگام بیلد نسخهٔ جدیدتر، نسخهٔ قبلی خودکار حذف و جایگزین می‌شود؛ هنگام `git pull` اگر نسخهٔ گیت‌هاب جدیدتر باشد، خودکار جایگزین نسخهٔ محلی می‌شود.
+> 3. پوشه‌های موقت `upstream_local/`، `build_local/`، `cargo_target_local/` و `dist/` در `.gitignore` مسدودند و هرگز کامیت نمی‌شوند.
 
 ---
 
 ## ۱. مشخصات ریپازیتوری اصلی (Upstream) و نسخه‌گذاری
 
 - **نام نرم‌افزار پایه:** `SoundCraft` (`https://github.com/storytold/soundcraft.git`)
-- **نام نسخهٔ شخصی‌سازی‌شده:** `SoundCraft 47` (`soundcraft-47.exe`)
+- **نام نسخهٔ شخصی‌سازی‌شده (`edition_name`):** `SoundCraft 47`
+- **فایل اجرایی رسمی فعلی:** **`SoundCraft 47 v0.21.0-47.2.exe`**
 - **نسخهٔ پایهٔ رسمی تست‌شده:** `v0.21.0` (`main` @ `b85d3a5325e4c412386b519c5ad357b980a56598`)
-- **نسخهٔ فعلی SoundCraft 47:** **`0.21.0-47.1`** (تگ گیت: **`soundcraft-v0.21.0-47.1`**)
+- **نسخهٔ فعلی SoundCraft 47:** **`0.21.0-47.2`** (تگ گیت: **`soundcraft-v0.21.0-47.2`**)
 - **پوشه‌های کاری محلی (ایگنور خودکار در گیت):**
   - `upstream_local/` — کش سورس رسمی SoundCraft و ۵ وابستگی پین‌شدهٔ گیت‌هاب
   - `build_local/` — محیط تمیز اعمال پچ و کامپایل
   - `cargo_target_local/` — کش کامپایل Rust (`CARGO_TARGET_DIR`)
-  - `dist/` — خروجی محلی (`dist/soundcraft-47.exe`، `dist/build-info.json` و `dist/release/`)
+  - `dist/` — فایل متادیتای موقت `build-info.json` و خروجی موقت بسته‌بندی ریلیز
 
 ### استاندارد نام‌گذاری نسخه‌ها (Version Control)
-- قالب رسمی نسخه: **`<upstream_semver>-47.<patch_revision>`** و تگ گیت: **`soundcraft-v<upstream_semver>-47.<patch_revision>`**.
-- با هر اصلاح یا افزودن پچ روی همین پایه (`0.21.0`): عدد بعد از `47.` یک واحد بالا می‌رود (`0.21.0-47.1` ← `0.21.0-47.2`).
+- قالب رسمی نسخه: **`<upstream_semver>-47.<patch_revision>`** | تگ گیت: **`soundcraft-v<upstream_semver>-47.<patch_revision>`** | نام فایل اجرایی: **`SoundCraft 47 v<upstream_semver>-47.<patch_revision>.exe`**.
+- با هر اصلاح یا افزودن پچ روی همین پایه (`0.21.0`): عدد بعد از `47.` یک واحد بالا می‌رود (`0.21.0-47.1` ← `0.21.0-47.2` ← `0.21.0-47.3`).
 - با انتشار نسخهٔ رسمی جدید SoundCraft (مثلاً `v0.22.0`): نسخهٔ پایه به‌روز و شمارنده به `1` بازنشانی می‌شود (`0.22.0-47.1`).
-- مقدار `soundcraft47_version` در [`config.json`](config.json) هنگام بیلد از طریق `SOUNDCRAFT_47_VERSION` وارد `apps/soundcraft/build.rs` می‌شود تا پنجرهٔ **About SoundCraft 47**، متادیتای ویندوز (`ProductVersion`) و `dist/build-info.json` دقیقاً یکسان باشند. تاریخچهٔ کامل در [`CHANGELOG.md`](CHANGELOG.md) ثبت است.
+- مقدار `soundcraft47_version` در [`config.json`](config.json) هنگام بیلد از طریق `SOUNDCRAFT_47_VERSION` وارد `apps/soundcraft/build.rs` می‌شود تا پنجرهٔ **About SoundCraft 47**، متادیتای ویندوز (`ProductVersion`)، نام فایل اجرایی و `dist/build-info.json` دقیقاً یکسان باشند. تاریخچهٔ کامل در [`CHANGELOG.md`](CHANGELOG.md) ثبت است.
 
 ---
 
@@ -68,17 +74,18 @@
 | `Window › Mix in Separate Window` | `Ctrl+Shift+=` | باز/بستن پنجرهٔ مستقل سیستم‌عاملی Mix برای مانیتور دوم |
 | `Toggle Mix / Edit` | `Ctrl+=` | در حالت چندمانیتوره، جابه‌جایی فوکوس دوطرفه بین پنجرهٔ Edit و Mix |
 | `Options › Magnetic Clip Snap` | *(قابل تنظیم در Keyboard Shortcuts)* | روشن/خاموش کردن اسنپ مغناطیسی نرم در حالت `SLIP` (بای‌پس لحظه‌ای با نگه داشتن `Alt`) |
+| جابه‌جایی / تعویض / کپی پلاگین در میکسر | `Drag` / `Alt + Drag` | درگ اسلات پلاگین (A–J) برای جابه‌جایی یا Swap روی همان ترک یا ترک دیگر؛ `Alt+Drag` برای کپی کامل همراه با پارامتر و وضعیت زنده |
 
 ---
 
 ## ۳. فهرست کامل پچ‌ها، نحوهٔ کارکرد و منطق فنی (مرجع Rebase)
 
-تمام ۸ پچ به‌صورت **کاملاً مستقل (Zero Overlap)** ساخته شده‌اند و منطق اصلی هر ویژگی در ماژول اختصاصی خودش داخل `overlay/` قرار دارد تا در آپدیت‌های آیندهٔ SoundCraft کمترین احتمال تعارض (Conflict) وجود داشته باشد.
+تمام ۱۱ پچ به‌صورت **کاملاً مستقل (Zero Overlap)** ساخته شده‌اند و منطق اصلی هر ویژگی در ماژول اختصاصی خودش داخل `overlay/` قرار دارد تا در آپدیت‌های آیندهٔ SoundCraft کمترین احتمال تعارض (Conflict) وجود داشته باشد.
 
 ### `patches/001_clipboard_shortcuts.patch`
 - **ماژول Overlay:** `overlay/crates/ui-egui/src/custom_shortcuts.rs`
 - **مسئله و رفتار:** رفع باگ ویندوز در `egui` (`#1408`) برای رویدادهای `Event::Cut/Copy/Paste`، کات کامل بازهٔ بین کلیپ‌های انتخاب‌شده و پاک کردن `selected_clips` پس از کات.
-- **فایل‌های تغییریافته:** `crates/ui-egui/src/lib.rs`، `app.rs`، `shortcuts.rs`.
+- **فایل‌های تغییریافته:** `crates/engine/src/cmd/edit.rs`، `crates/ui-egui/src/lib.rs`، `shortcuts.rs`.
 - **تست تایید:** `cargo test -p soundcraft-ui-egui --lib custom_shortcuts`
 
 ### `patches/002_custom_workflow_commands.patch`
@@ -123,6 +130,24 @@
 - **فایل‌های تغییریافته:** `crates/ui-egui/src/os_window.rs`، `panels/about.rs`، `menus.rs`، `preferences.rs`، `apps/soundcraft/build.rs`، `apps/soundcraft/src/native_menu.rs`.
 - **تست تایید:** `cargo test -p soundcraft-ui-egui --lib custom_branding_47`
 
+### `patches/009_hd_streamed_waveform.patch`
+- **ماژول Overlay:** `overlay/crates/ui-egui/src/custom_waveform_hd.rs`
+- **مسئله و رفتار:** در SoundCraft اصلی، فایل‌های طولانی‌تر از `8,388,608` سمپل (~۳ دقیقه در ۴۸ kHz) به‌صورت `AudioBacking::Streamed` خوانده می‌شوند و در حالت زوم بالا فقط از `overview` با بلوک ثابت `256` سمپل (`5.33 ms`) رسم می‌شدند که باعث ظاهر پله‌ای/پیکسلی می‌شد. این پچ وقتی `step < 256.0` باشد، تایل‌های هم‌تراز `65,536`-سمپلی را در یک Thread پس‌زمینه از طریق `StreamedAudio::decode_span` (بدون قفل کردن پخش زنده) دکد کرده، ساختار `craft_audio::peaks::Peaks` را در یک کش LRU محدود به ۳۲ مگابایت ذخیره می‌کند، تا آماده شدن تایل به‌صورت بی‌وقفه از `st.overview()` استفاده می‌کند و پس از آماده شدن، پیک‌های دقیق تک‌پیکسلی و در زوم خیلی زیاد (`step <= 1.0`) منحنی تک‌سمپلی نرم شبیه Studio One رسم می‌کند.
+- **فایل‌های تغییریافته:** `crates/ui-egui/src/waveform.rs`.
+- **تست تایید:** `cargo test -p soundcraft-ui-egui --lib custom_waveform_hd`
+
+### `patches/010_direct_plugin_editor.patch`
+- **ماژول Overlay:** `overlay/crates/ui-egui/src/custom_plugin_editor.rs`
+- **مسئله و رفتار:** کلیک ساده روی هر اسلات پلاگین سوم‌شخص (VST3/CLAP/AU دارای رابط گرافیکی `has_editor`) یا درج یک پلاگین سوم‌شخص جدید از منو، مستقیماً پنجرهٔ گرافیکی بومی خود پلاگین را باز یا بسته می‌کند (بدون باز شدن پنجرهٔ میانی اسلایدرهای عمومی SoundCraft). پلاگین‌های داخلی (`Gain`, `Comp`, `EQ` و…) و پلاگین‌های بدون GUI همچنان با پنجرهٔ استاندارد باز می‌شوند. در منوی راست‌کلیک اسلات گزینهٔ `Open/Close Plugin Editor` و `Parameter Sliders…` اضافه شده و `close_all_plugin_windows` (`Hide All Floating Windows`) همهٔ پنجره‌های بازشدهٔ مستقیم را هم می‌بندد.
+- **فایل‌های تغییریافته:** `crates/ui-egui/src/plugin_windows.rs`، `crates/ui-egui/src/app/plugins.rs`، `crates/ui-egui/src/mix_window/plugin_menu.rs`.
+- **تست تایید:** `cargo test -p soundcraft-ui-egui --lib custom_plugin_editor`
+
+### `patches/011_mixer_insert_drag.patch`
+- **ماژول Overlay:** `overlay/crates/ui-egui/src/mix_window/custom_insert_drag.rs`
+- **مسئله و رفتار:** گسترش فرمان `mix.insert_move` در `crates/engine/src/cmd/mix.rs` با پارامترهای اختیاری سازگار با قبل `to_track?` و `copy?: bool` (تک‌گام Undo) و اتصال Drag & Drop روی اسلات‌های پلاگین (A–J) در میکسر و ستون Insert پنجرهٔ ادیت. شامل آستانهٔ حرکت ۴ پیکسل (محافظت از کلیک ساده)، جابه‌جایی به اسلات خالی یا Swap دو پلاگین روی همان ترک یا بین دو ترک، کپی با **`Alt + Drag`** با حفظ تمام پارامترها، Bypass، Preset و وضعیت باینری زندهٔ پلاگین (`capture_plugin_states`)، به‌روزرسانی خودکار پنجره‌های باز پلاگین، جداسازی کامل وضعیت درگ بر اساس `ctx.viewport_id()` برای پنجرهٔ مستقل چندمانیتوره، کادر هایلایت مقصد و برچسب شناور.
+- **فایل‌های تغییریافته:** `crates/engine/src/cmd/mix.rs`، `crates/ui-egui/src/mix_window.rs`، `crates/ui-egui/src/mix_window/slots.rs`.
+- **تست تایید:** `cargo test -p soundcraft-ui-egui --lib custom_insert_drag` و `cargo test -p soundcraft-engine --lib mix`
+
 ---
 
 ## ۴. راهنمای کامل بیلد از سورس روی هر کامپیوتر جدید (ویندوز)
@@ -135,17 +160,19 @@
 
 ### مراحل بیلد یک‌دستوری (گام‌به‌گام)
 ```powershell
-# ۱. کلون مخزن و ورود به پوشهٔ SoundCraft 47:
+# ۱. کلون مخزن، فعال‌سازی هوک‌ها و ورود به پوشهٔ SoundCraft 47:
 git clone https://github.com/shahab47/Editor_47.git
-cd Editor_47\development\soundcraft
+cd Editor_47
+git config core.hooksPath .githooks
+cd development\soundcraft
 
-# ۲. تست خشک سازگاری هر ۸ پچ با کامیت پین‌شده در config.json (سریع، بدون کامپایل):
+# ۲. تست خشک سازگاری هر ۱۱ پچ با کامیت پین‌شده در config.json (سریع، بدون کامپایل):
 .\check-patches.cmd
 
-# ۳. بیلد کامل (دانلود سورس و deps، اعمال ۸ پچ، اجرای تست‌های سفارشی، کامپایل Release، تزریق مانیفست و آیکون ۴۷):
+# ۳. بیلد کامل (دانلود سورس و deps، اعمال ۱۱ پچ، اجرای تست‌های سفارشی، کامپایل Release، تزریق مانیفست و آیکون ۴۷، جایگزینی دقیق آخرین نسخه):
 .\build.cmd
 ```
-خروجی نهایی آمادهٔ اجرا در **`dist\soundcraft-47.exe`** ساخته می‌شود.
+خروجی نهایی آمادهٔ اجرا با نام دقیق **`SoundCraft 47 v0.21.0-47.2.exe`** مستقیماً در همین پوشه ساخته شده و هر نسخهٔ قدیمی‌تر خودکار حذف می‌شود.
 
 ### سوییچ‌ها و دستورهای کاربردی هنگام توسعه و آپدیت
 ```powershell
@@ -164,54 +191,49 @@ cd Editor_47\development\soundcraft
 # بیلد روی آخرین نسخهٔ رسمی جدید SoundCraft:
 .\build.cmd -LatestRelease
 
+# همگام‌سازی و حذف فایل‌های قدیمی‌تر محلی پس از pull (در صورت فعال نبودن git hook):
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Sync-LatestBinary.ps1 -PruneOnly
+
 # ساخت بسته‌های آمادهٔ انتشار (.exe + .zip + SHA256SUMS.txt) داخل dist\release\:
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Package-Release.ps1
 ```
 
 ### نکات مهم فنی و عیب‌یابی بیلد روی ویندوز
-- **قفل بودن فایل هنگام بیلد:** اگر `dist\soundcraft-47.exe` هنگام بیلد باز باشد، `apply-and-build.ps1` برنامهٔ باز شما را نمی‌بندد و بیلد جدید را خودکار با نام `dist\soundcraft-47-new.exe` یا `dist\soundcraft-47-HHmmss.exe` ذخیره و در `dist\build-info.json` ثبت می‌کند.
+- **جلوگیری از نام‌های موقت (`-new.exe`) و جلوگیری از Downgrade:** اسکریپت [`scripts/Sync-LatestBinary.ps1`](scripts/Sync-LatestBinary.ps1) خروجی را **فقط** با نام رسمی `SoundCraft 47 v<version>.exe` ذخیره می‌کند، نسخه‌های قدیمی‌تر را حذف می‌کند و اگر نسخهٔ جدیدتری در پوشه باشد (مثلاً پس از `git pull`) اجازهٔ جایگزینی با نسخهٔ قدیمی‌تر را نمی‌دهد. اگر دقیقاً همان نسخه در حال اجرا باشد، به‌جای ساخت فایل `-new.exe` خطای شفاف می‌دهد تا آن نسخه را ببندید یا شمارهٔ `soundcraft47_version` را در `config.json` یک پله بالا ببرید.
 - **سازگاری کامل با هر دو کامپایلر MSVC و MinGW GNU:**
   - روی MSVC، ابزار `winresource` داخل `build.rs` هم آیکون `47` و هم `VERSIONINFO` را در فایل اجرایی می‌نشاند و `Embed-WinManifest.ps1` با تشخیص دقیق منابع موجود، آیکون را حفظ و فقط مانیفست ComCtl v6 + PerMonitorV2 را همگام می‌کند.
   - روی MinGW GNU (به‌ویژه در مسیرهای دارای فاصله)، `Embed-WinManifest.ps1` هر دو منبع `RT_MANIFEST` (برای جلوگیری از خطای `0xc0000139` در `TaskDialogIndirect`) و `RT_GROUP_ICON` / `RT_ICON` (آیکون `47`) را مستقیماً با API بومی ویندوز در `.exe` تزریق می‌کند و ۶ بار در برابر قفل لحظه‌ای Windows Defender تلاش مجدد انجام می‌دهد.
 - **اجرای تست‌های تکی بدون دستکاری تنظیمات شخصی کاربر:** برای تست زندهٔ GUI همیشه پیش از اجرا `$env:SOUNDCRAFT_NO_PREFS = "1"` بگذارید و با `--demo --no-audio` اجرا کنید تا فایل `%APPDATA%\SoundCraft\ui.json` تغییر نکند.
 - **بازتولید آیکون `47` در صورت تغییر آیکون پایهٔ SoundCraft:** اسکریپت [`scripts/Generate-Icon47.ps1`](scripts/Generate-Icon47.ps1) به‌صورت خودکار از روی `assets/app-icon/soundcraft-1024.png` و `icon.svg` جدیدِ Upstream کل ۶ فایل آیکون `47` را بازتولید می‌کند.
 
-### اعمال دستی پچ‌ها با Git (در صورت نیاز روی لینوکس/مک یا دیباگ)
-```bash
-cd development/soundcraft
-git clone https://github.com/storytold/soundcraft.git upstream_local
-cd upstream_local
-git checkout b85d3a5325e4c412386b519c5ad357b980a56598
-
-# کپی پوشهٔ ../overlay/* به داخل upstream_local/
-for p in ../patches/*.patch; do git apply --check "$p" && git apply "$p"; done
-
-SOUNDCRAFT_47_VERSION=0.21.0-47.1 cargo test -p soundcraft-engine --lib custom_workflow
-SOUNDCRAFT_47_VERSION=0.21.0-47.1 cargo test -p soundcraft-ui-egui --lib
-SOUNDCRAFT_47_VERSION=0.21.0-47.1 cargo build --release -p soundcraft
-```
-
 ---
 
-## ۵. راهنمای انتشار نسخهٔ جدید روی GitHub Releases (خودکار)
+## ۵. راهنمای انتشار نسخهٔ جدید (جایگزینی در پوشه + گیت‌هاب + GitHub Releases)
 
 هر زمان پچ جدیدی اضافه کردید یا روی نسخهٔ رسمی جدید SoundCraft ارتقا دادید:
-1. پچ جدید را با شمارهٔ بعدی در `patches/` ذخیره و با `.\check-patches.cmd` و `.\build.cmd` محلی تست کنید.
-2. نسخهٔ جدید (مثلاً `0.21.0-47.2` یا `0.22.0-47.1`) را در این ۳ فایل ثبت کنید:
-   - [`config.json`](config.json) (`soundcraft47_version` و در صورت ارتقای پایه، `ref` و `upstream_version`)
-   - [`upstream.json`](upstream.json) (`soundcraft47_version`، `tested_base_tag`، `tested_base_commit` و لیست `patches`)
+1. نسخهٔ جدید (مثلاً `0.21.0-47.3` یا `0.22.0-47.1`) را در این ۴ فایل ثبت کنید:
+   - [`config.json`](config.json) (`soundcraft47_version`، `binary_name` و در صورت ارتقای پایه، `ref` و `upstream_version`)
+   - [`upstream.json`](upstream.json) (`soundcraft47_version`، `binary_policy.location`، `tested_base_tag`، `tested_base_commit` و لیست `patches`)
    - [`CHANGELOG.md`](CHANGELOG.md)
-3. مطمئن شوید هیچ پوشهٔ `*_local/` یا `dist/` در گیت نیست، کامیت کنید، تگ نسخه را بزنید و پوش کنید:
+   - [`README.md`](README.md) (لینک و نام فایل جدید در بخش ۰)
+2. بیلد بگیرید تا **`SoundCraft 47 v<new-version>.exe`** ساخته شده و نسخهٔ قدیمی‌تر خودکار حذف شود:
+   ```powershell
+   .\check-patches.cmd
+   .\build.cmd
+   ```
+3. مطمئن شوید در `git status --short` فایل قدیمی‌تر به‌صورت `D` (حذف‌شده) و فقط یک فایل جدید `SoundCraft 47 v<new-version>.exe` به‌صورت `A` وجود دارد و هیچ پوشهٔ `*_local/` یا `dist/` در گیت نیست؛ سپس کامیت، تگ و پوش کنید:
 ```powershell
+cd ..\..
 git status --short
 git add development/soundcraft/
-git commit -m "development/soundcraft: release SoundCraft 47 v0.21.0-47.2"
-git tag -a "soundcraft-v0.21.0-47.2" -m "SoundCraft 47 v0.21.0-47.2"
+git commit -m "development/soundcraft: release SoundCraft 47 v0.21.0-47.3"
+git tag -a "soundcraft-v0.21.0-47.3" -m "SoundCraft 47 v0.21.0-47.3"
 git push origin main --tags
 ```
-4. **انتشار خودکار:** بلافاصله پس از پوش تگ، ورک‌فلو [`.github/workflows/release-soundcraft-47.yml`](../../.github/workflows/release-soundcraft-47.yml) روی Runner رایگان `windows-latest` گیت‌هاب اجرا می‌شود، پچ‌ها را اعمال، تست‌ها را پاس، بیلد Release را تولید و فایل‌های `.exe`، `.zip` و `SHA256SUMS.txt` را خودکار در [**GitHub Releases**](https://github.com/shahab47/Editor_47/releases) منتشر می‌کند. *(از تب Actions گیت‌هاب با دکمهٔ **Run workflow** هم هر زمان قابل اجراست.)*
+4. **همگام‌سازی خودکار در سیستم‌های دیگر + Releases:** روی هر کامپیوتر دیگر فقط با **`git pull`** فایل نسخهٔ جدید مستقیم در `development/soundcraft/` جایگزین قبلی می‌شود؛ علاوه بر آن ورک‌فلو [`.github/workflows/release-soundcraft-47.yml`](../../.github/workflows/release-soundcraft-47.yml) نیز نسخهٔ ZIP و `SHA256SUMS.txt` را خودکار در [**GitHub Releases**](https://github.com/shahab47/Editor_47/releases) منتشر می‌کند.
 
 ---
 
 ## ۶. تاریخچهٔ نسخه‌ها
+- **`2026-12-13` (`0.21.0-47.2`):** افزودن پچ‌های `009` (موج صدای HD فایل‌های استریم‌شدهٔ طولانی)، `010` (باز کردن مستقیم پنجرهٔ گرافیکی پلاگین‌های VST3/CLAP/AU)، `011` (Drag & Drop و `Alt+Drag` کپی پلاگین‌های میکسر)، و استقرار قانون نگهداری دقیقاً آخرین نسخه (`SoundCraft 47 v0.21.0-47.2.exe`) در پوشه با همگام‌سازی خودکار `git pull`.
 - **`2026-12-12` (`0.21.0-47.1`):** انتشار اولیهٔ **SoundCraft 47** شامل ۸ پچ مستقل، آیکون اختصاصی `47`، سیستم بیلد پورتابل و انتشار خودکار در GitHub Releases. (جزئیات کامل در [`CHANGELOG.md`](CHANGELOG.md))

@@ -1,0 +1,17 @@
+#!/bin/sh
+# Editor_47 post-checkout hook:
+# On branch checkouts ($3 == 1), prunes any older untracked binaries in development/<app>/
+# so ONLY the single latest versioned executable remains.
+
+if [ "${3:-0}" = "1" ]; then
+    for sync_script in development/*/scripts/Sync-LatestBinary.ps1; do
+        [ -f "$sync_script" ] || continue
+        if command -v powershell.exe >/dev/null 2>&1; then
+            powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$sync_script" -PruneOnly
+        elif command -v pwsh >/dev/null 2>&1; then
+            pwsh -NoProfile -File "$sync_script" -PruneOnly
+        fi
+    done
+fi
+
+exit 0

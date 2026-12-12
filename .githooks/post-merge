@@ -1,0 +1,15 @@
+#!/bin/sh
+# Editor_47 post-merge hook (runs automatically after `git pull`):
+# Ensures that if GitHub brought a newer versioned executable inside development/<app>/,
+# any older untracked local executable in that folder is deleted so ONLY the latest remains.
+
+for sync_script in development/*/scripts/Sync-LatestBinary.ps1; do
+    [ -f "$sync_script" ] || continue
+    if command -v powershell.exe >/dev/null 2>&1; then
+        powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$sync_script" -PruneOnly
+    elif command -v pwsh >/dev/null 2>&1; then
+        pwsh -NoProfile -File "$sync_script" -PruneOnly
+    fi
+done
+
+exit 0

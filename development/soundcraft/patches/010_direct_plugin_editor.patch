@@ -1,0 +1,72 @@
+diff --git a/crates/ui-egui/src/app/plugins.rs b/crates/ui-egui/src/app/plugins.rs
+index da417ce..7751dcb 100644
+--- a/crates/ui-egui/src/app/plugins.rs
++++ b/crates/ui-egui/src/app/plugins.rs
+@@ -1,4 +1,4 @@
+-use super::{SoundApp, TrackId, json, mix_window};
++use super::{SoundApp, TrackId, json};
+ 
+ /// The plugins whose state the session takes this frame, out of those changed in their editors
+ /// (`pending`, kept across frames). A plugin editor doesn't say when a gesture ends: a plugin's
+@@ -71,16 +71,7 @@ impl SoundApp {
+         else {
+             return;
+         };
+-        self.show_plugin_window((track, slot), false);
+-        if soundcraft_mix::is_third_party(&plugin)
+-            && let Some(p) = &self.player
+-            && p.has_editor(track, slot)
+-            && let Err(e) = p.open_editor(track, slot)
+-        {
+-            let name = mix_window::plugin_info(&plugin).map_or(plugin.as_str(), |i| i.name);
+-            let reason = crate::localization::error_text(&e.to_string());
+-            self.ui.status = format!("{name}: {reason}");
+-        }
++        crate::plugin_windows::custom_plugin_editor::open_newly_inserted(self, track, slot, &plugin);
+     }
+ 
+     /// Parameter edits made in plugin editors go into the session (one undo step per gesture).
+diff --git a/crates/ui-egui/src/mix_window/plugin_menu.rs b/crates/ui-egui/src/mix_window/plugin_menu.rs
+index 340e551..dabf487 100644
+--- a/crates/ui-egui/src/mix_window/plugin_menu.rs
++++ b/crates/ui-egui/src/mix_window/plugin_menu.rs
+@@ -11,6 +11,7 @@ pub fn plugin_menu(app: &mut SoundApp, ui: &mut Ui, id: TrackId, slot: usize, oc
+         return;
+     }
+     if occupied {
++        crate::plugin_windows::custom_plugin_editor::insert_menu_editor_items(app, ui, id, slot);
+         if ui.button(crate::localization::text("Bypass")).clicked() {
+             run_pick(app, ui, "mix.insert_bypass", json!({"track": id.0, "slot": slot}));
+         }
+diff --git a/crates/ui-egui/src/plugin_windows.rs b/crates/ui-egui/src/plugin_windows.rs
+index fa84f0a..57b9371 100644
+--- a/crates/ui-egui/src/plugin_windows.rs
++++ b/crates/ui-egui/src/plugin_windows.rs
+@@ -5,6 +5,9 @@
+ //! and its neighbours here, from the slots, their menus and the `window.plugin*` commands alike, so
+ //! the rules live in one place. A hosted plugin's own editor can take the same route later.
+ 
++#[path = "custom_plugin_editor.rs"]
++pub(crate) mod custom_plugin_editor;
++
+ use crate::SoundApp;
+ use serde_json::{Value, json};
+ use soundcraft_model::TrackId;
+@@ -158,6 +161,7 @@ impl SoundApp {
+         for at in windows {
+             self.slot_left_window(at);
+         }
++        custom_plugin_editor::close_all_native_editors(self);
+     }
+ 
+     /// Makes `at`'s open window kept, or the reusable one (the reusable window before it becomes
+@@ -215,6 +219,9 @@ impl SoundApp {
+ /// shows it in the reusable window, or closes that window when it already shows this slot. A
+ /// kept window comes to the front. `opener` is the slot's widget, which focus returns to.
+ pub(crate) fn slot_click(app: &mut SoundApp, at: Slot, keep: bool, opener: egui::Id) {
++    if custom_plugin_editor::handle_slot_click(app, at, keep) {
++        return;
++    }
+     let p = json!({"track": at.0.0, "slot": slot_value(at.1), "keep": keep});
+     let r = if !keep && app.plugin_window_role(at) == Some(Role::Reusable) {
+         app.run("window.plugin_close", p)

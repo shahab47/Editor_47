@@ -1,0 +1,115 @@
+diff --git a/crates/engine/src/cmd/mix.rs b/crates/engine/src/cmd/mix.rs
+index 8e31e85..0164cb9 100644
+--- a/crates/engine/src/cmd/mix.rs
++++ b/crates/engine/src/cmd/mix.rs
+@@ -108,7 +108,7 @@ pub fn specs() -> Vec<CommandSpec> {
+             has_selection,
+             insert_params
+         ),
+-        cmd!("mix.insert_move", "Move Insert", [], None, "{track?, from, to}", has_selection, insert_move),
++        cmd!("mix.insert_move", "Move Insert", [], None, "{track?, to_track?, from, to, copy?: bool}", has_selection, insert_move),
+         cmd!(
+             "mix.send",
+             "Assign Send",
+@@ -480,10 +480,42 @@ fn insert_params(e: &mut Engine, p: &Value) -> Result<Value> {
+ 
+ fn insert_move(e: &mut Engine, p: &Value) -> Result<Value> {
+     let t = tracks_required(e, "mix.insert_move", p)?.first().copied().ok_or_else(|| bad("mix.insert_move", "no track"))?;
++    let to_track = super::track_param(e, "mix.insert_move", p, "to_track")?.unwrap_or(t);
+     let from = slot_of(p, "from", INSERT_SLOTS).ok_or_else(|| bad("mix.insert_move", "`from` slot"))?;
+     let to = slot_of(p, "to", INSERT_SLOTS).ok_or_else(|| bad("mix.insert_move", "`to` slot"))?;
+-    if let Some(tr) = e.session_mut().track_mut(t) {
+-        tr.mixer.inserts.swap(from, to);
++    let copy = bool_or(p, "copy", false);
++    if t == to_track && from == to {
++        return Ok(json!({}));
++    }
++    if copy {
++        let cloned = e
++            .session()
++            .track(t)
++            .and_then(|tr| tr.mixer.inserts.get(from))
++            .cloned()
++            .flatten()
++            .ok_or_else(|| bad("mix.insert_move", "empty source slot"))?;
++        let dst = e.session_mut().track_mut(to_track).ok_or_else(|| bad("mix.insert_move", "no destination track"))?;
++        if let Some(slot) = dst.mixer.inserts.get_mut(to) {
++            *slot = Some(cloned);
++        }
++        return Ok(json!({"copied": true}));
++    }
++    if t == to_track {
++        if let Some(tr) = e.session_mut().track_mut(t) {
++            tr.mixer.inserts.swap(from, to);
++        }
++    } else {
++        let src_ins = e.session_mut().track_mut(t).and_then(|tr| tr.mixer.inserts.get_mut(from).map(Option::take));
++        let dst_ins = e.session_mut().track_mut(to_track).and_then(|tr| tr.mixer.inserts.get_mut(to).map(Option::take));
++        if let (Some(a), Some(b)) = (src_ins, dst_ins) {
++            if let Some(slot) = e.session_mut().track_mut(to_track).and_then(|tr| tr.mixer.inserts.get_mut(to)) {
++                *slot = a;
++            }
++            if let Some(slot) = e.session_mut().track_mut(t).and_then(|tr| tr.mixer.inserts.get_mut(from)) {
++                *slot = b;
++            }
++        }
+     }
+     Ok(json!({}))
+ }
+diff --git a/crates/ui-egui/src/mix_window.rs b/crates/ui-egui/src/mix_window.rs
+index 2c3635b..ec47df9 100644
+--- a/crates/ui-egui/src/mix_window.rs
++++ b/crates/ui-egui/src/mix_window.rs
+@@ -10,6 +10,7 @@ use egui::{Align2, Color32, CornerRadius, Rect, Sense, Stroke, StrokeKind, Ui, p
+ use serde_json::json;
+ use soundcraft_model::{ChannelFormat, Route, Session, SurroundPan, Track, TrackId, TrackKind};
+ 
++mod custom_insert_drag;
+ mod modifiers;
+ mod output;
+ mod plugin_menu;
+@@ -129,6 +130,7 @@ pub(crate) fn content(app: &mut SoundApp, ui: &mut Ui) {
+             }
+         });
+     });
++    custom_insert_drag::finish_frame(app, ui.ctx());
+ }
+ 
+ /// One folder's band at one row: from the first strip it covers to the last.
+diff --git a/crates/ui-egui/src/mix_window/slots.rs b/crates/ui-egui/src/mix_window/slots.rs
+index f8332ee..f658693 100644
+--- a/crates/ui-egui/src/mix_window/slots.rs
++++ b/crates/ui-egui/src/mix_window/slots.rs
+@@ -111,7 +111,7 @@ pub(crate) fn insert_slot(app: &mut SoundApp, ui: &mut Ui, track: &Track, slot:
+     let t = Tokens::current();
+     let id = track.id;
+     let ins = track.mixer.inserts.get(slot).cloned().flatten();
+-    let resp = ui.interact(r, ui.scope_id().with(("ins", id.0, slot)), Sense::click());
++    let resp = ui.interact(r, ui.scope_id().with(("ins", id.0, slot)), Sense::click_and_drag());
+     resp.widget_info(|| {
+         egui::WidgetInfo::labeled(egui::Role::Button, true, crate::localized_format!("Insert {} for {}", (b'A' + slot as u8) as char, track.name))
+     });
+@@ -128,7 +128,13 @@ pub(crate) fn insert_slot(app: &mut SoundApp, ui: &mut Ui, track: &Track, slot:
+     if ins.is_some() {
+         crate::plugin_windows::slot_drawn(app, &resp);
+     }
+-    if resp.clicked() && ins.is_some() {
++    let dragged = super::custom_insert_drag::handle_slot(
++        app,
++        ui,
++        &resp,
++        super::custom_insert_drag::SlotView { track: id, slot, rect: r, label: ins.is_some().then_some(name) },
++    );
++    if resp.clicked() && ins.is_some() && !dragged {
+         if ui.input(|i| i.modifiers.command) {
+             let _ = app.run("mix.insert_bypass", json!({"track": id.0, "slot": slot}));
+         } else {
+@@ -137,7 +143,7 @@ pub(crate) fn insert_slot(app: &mut SoundApp, ui: &mut Ui, track: &Track, slot:
+         }
+     }
+     let cmd = if ui.ctx().os().is_mac() { "⌘" } else { "Ctrl+" };
+-    let tip = format!("{name}: click to open or close · Shift-click to keep an extra window · {cmd}click to bypass · right-click to change");
++    let tip = format!("{name}: click to open or close · drag to move/swap · Alt+drag to copy · {cmd}click to bypass · right-click for menu");
+     let menu_resp = if ins.is_none() { resp.clone() } else { resp.clone().on_hover_text(tip) };
+     let popup = if ins.is_none() { egui::Popup::menu(&menu_resp) } else { egui::Popup::context_menu(&menu_resp) };
+     let popup = popup.close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);

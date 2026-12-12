@@ -1,0 +1,23 @@
+diff --git a/crates/ui-egui/src/waveform.rs b/crates/ui-egui/src/waveform.rs
+index 2d085b8..7d5b271 100644
+--- a/crates/ui-egui/src/waveform.rs
++++ b/crates/ui-egui/src/waveform.rs
+@@ -1,5 +1,8 @@
+ //! Clip waveforms, drawn per physical pixel, or as a line through the samples at the sample level.
+ 
++#[path = "custom_waveform_hd.rs"]
++mod custom_waveform_hd;
++
+ use egui::{Color32, Mesh, Painter, Rect, Shape, Stroke, pos2, vec2};
+ use soundcraft_model::{Clip, Session, SourceAudio};
+ use soundcraft_time::Samples;
+@@ -15,6 +18,9 @@ pub struct Canvas<'a> {
+ /// Draw a clip's audio across `body`, one band per channel, `channels` of them at most.
+ pub fn draw(canvas: Canvas<'_>, clip: &Clip, audio: &SourceAudio, channels: usize, body: Rect, wave: Color32) {
+     if let Some(st) = soundcraft_mix::streamed(audio) {
++        if custom_waveform_hd::draw_streamed_hd(canvas, clip, &st, channels, body, wave) {
++            return;
++        }
+         overview(canvas, clip, (st.overview(), st.power(), st.frames()), channels, body, wave);
+         return;
+     }

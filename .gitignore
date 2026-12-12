@@ -54,6 +54,13 @@ init_report*.json
 # 5. Remotion Studio & Per-Episode Video Staging (auto-installed/populated on each computer)
 **/node_modules/
 **/dist/
+# Note: The SINGLE latest built executable per open-source app inside development/<app>/
+# (exact name: "<EditionName> v<version>.exe", e.g. "development/soundcraft/SoundCraft 47 v0.21.0-47.2.exe")
+# IS tracked in Git so `git pull` always replaces older builds automatically.
+# Non-standard fallback/legacy names are blocked both here and by .githooks/pre-commit:
+development/*/*-new.exe
+development/*/soundcraft-47.exe
+development/*/soundcraft-47-*.exe
 sepanj/video/studio/out/
 sepanj/video/studio/src/runtime/*
 !sepanj/video/studio/src/runtime/.gitkeep

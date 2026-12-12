@@ -1,0 +1,79 @@
+#!/bin/sh
+# Editor_47 pre-commit guard: enforces the Single-Latest-Binary policy inside development/<app>/.
+# Rules:
+#   1. Exact filename: "<EditionName> v<upstream_semver>-47.<rev>.exe"
+#      (never "-new.exe", timestamps, or generic "soundcraft-47.exe").
+#   2. At most ONE (latest) built executable per development/<app>/ folder — older versions must be removed.
+#   3. Never commit anything inside *_local/ or dist/.
+
+set -eu
+
+# Block forbidden directories/names among staged additions/modifications
+OLD_IFS=$IFS
+IFS='
+'
+staged=$(git -c core.quotepath=false diff --cached --name-only --diff-filter=ACM)
+for f in $staged; do
+    [ -n "$f" ] || continue
+    case "$f" in
+        */dist/*|*_local/*|*.local/*)
+            echo "[pre-commit] BLOCKED: '$f' is inside a local/dist folder and must not be committed." >&2
+            exit 1
+            ;;
+        development/*/*-new.exe|development/*/*-[0-9][0-9][0-9][0-9][0-9][0-9].exe|development/*/soundcraft-47.exe|development/*/soundcraft-47-*.exe)
+            echo "[pre-commit] BLOCKED: '$f' uses a forbidden fallback/generic name." >&2
+            echo "  Use exact versioned name: '<EditionName> v<version>.exe' (e.g. 'SoundCraft 47 v0.21.0-47.2.exe')." >&2
+            exit 1
+            ;;
+    esac
+done
+IFS=$OLD_IFS
+
+# Check each development/<app>/ directory in the staged index
+for app_dir in development/*/; do
+    [ -d "$app_dir" ] || continue
+    case "$app_dir" in
+        development/_template/) continue ;;
+    esac
+
+    # List top-level .exe files that will exist in this commit (handles spaces safely via newline IFS)
+    OLD_IFS=$IFS
+    IFS='
+'
+    exes=$(git -c core.quotepath=false ls-files -- "${app_dir}*.exe")
+    count=0
+    first_exe=""
+    for exe in $exes; do
+        [ -n "$exe" ] || continue
+        # Ignore any nested paths (only direct children of development/<app>/)
+        rel="${exe#$app_dir}"
+        case "$rel" in
+            */*) continue ;;
+        esac
+        count=$((count + 1))
+        first_exe="$rel"
+    done
+    IFS=$OLD_IFS
+
+    if [ "$count" -gt 1 ]; then
+        echo "[pre-commit] BLOCKED: '$app_dir' contains $count executables in the commit index!" >&2
+        echo "  Policy: keep ONLY the single latest versioned executable and 'git rm' older ones." >&2
+        printf '%s\n' "$exes" >&2
+        exit 1
+    fi
+
+    if [ "$count" -eq 1 ] && [ -f "${app_dir}config.json" ]; then
+        edition=$(sed -n 's/.*"edition_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "${app_dir}config.json" | head -n 1)
+        ver=$(sed -n 's/.*"soundcraft47_version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "${app_dir}config.json" | head -n 1)
+        if [ -n "$edition" ] && [ -n "$ver" ]; then
+            expected="${edition} v${ver}.exe"
+            if [ "$first_exe" != "$expected" ]; then
+                echo "[pre-commit] BLOCKED: '${app_dir}${first_exe}' does not match config.json!" >&2
+                echo "  Expected exact name: '${app_dir}${expected}'" >&2
+                exit 1
+            fi
+        fi
+    fi
+done
+
+exit 0
