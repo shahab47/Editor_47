@@ -157,8 +157,20 @@
   ],
   "build_commands": [
     ".\\check-patches.cmd",
-    ".\\build.cmd"
+    ".\\build.cmd",
+    "powershell -NoProfile -ExecutionPolicy Bypass -File .\\scripts\\Package-Release.ps1"
   ],
+  "release_policy": {
+    "binary_storage": "GitHub Releases (never commit built binaries or dist/ in git)",
+    "releases_url": "https://github.com/shahab47/Editor_47/releases",
+    "workflow_file": ".github/workflows/release-soundcraft-47.yml",
+    "tag_pattern": "soundcraft-v<upstream_semver>-47.<patch_revision>",
+    "artifacts": [
+      "soundcraft-47-v<version>-win-x64.exe",
+      "soundcraft-47-v<version>-win-x64.zip",
+      "SHA256SUMS.txt"
+    ]
+  },
   "verify_commands": [
     ".\\check-patches.cmd -Offline",
     "cargo test -p soundcraft-engine --lib custom_workflow",

@@ -12,7 +12,7 @@
 - **سپنج — پادکست صوتی (`sepanj/podcast/`):** مرجع واحد در [sepanj/podcast/SKILL.md](sepanj/podcast/SKILL.md) و [sepanj/podcast/README.md](sepanj/podcast/README.md).
 - **سپنج — ویدیو («سپنج تصویری» / `sepanj/video/`):** تولید خودکار ویدیوی `1080p @ 30fps, 1 Mbps` از روی `.psd` و صدا با Remotion. مرجع واحد در [sepanj/video/SKILL.md](sepanj/video/SKILL.md) و [sepanj/video/README.md](sepanj/video/README.md).
 - **ریلزهای صوت‌محور — تیپ ۱ (`reels/voice_type_1/`):** تولید خودکار ریلز عمودی `1080×1920` (پوستر + زوم ۱۰٪ + افکت نور + پلیر اینستاگرام بدون اکولایزر). مرجع واحد در [reels/voice_type_1/SKILL.md](reels/voice_type_1/SKILL.md) و [reels/voice_type_1/README.md](reels/voice_type_1/README.md).
-- **بخش پچ‌های متن‌باز (`development/`):** مرجع در [development/README.md](development/README.md)؛ پروژهٔ فعال: **SoundCraft 47** (`v0.21.0-47.1`) در [development/soundcraft/README.md](development/soundcraft/README.md) و [development/soundcraft/upstream.json](development/soundcraft/upstream.json).
+- **بخش پچ‌های متن‌باز (`development/`):** مرجع در [development/README.md](development/README.md)؛ پروژهٔ فعال: **SoundCraft 47** (`v0.21.0-47.1`) در [development/soundcraft/README.md](development/soundcraft/README.md) و [development/soundcraft/upstream.json](development/soundcraft/upstream.json). **قانون باینری‌ها:** هرگز فایل اجرایی (`.exe`/`.zip`/`dist/`) در گیت کامیت نشود؛ انتشار نسخهٔ آماده همیشه روی **GitHub Releases** با تگ `<app>-v<upstream>-47.<rev>` و GitHub Actions انجام می‌شود.
 
 ## ۳. خط قرمزهای همگانی
 1. **حفاظت از فایل‌های خام:** هرگز فایل‌های خام ورودی (صوت، ویدیو، `.psd` یا `.srt` پیش‌نویس) را حذف، جابه‌جا یا بازنویسی نکنید؛ از `shared/scripts/raw_guard.py` استفاده کنید.

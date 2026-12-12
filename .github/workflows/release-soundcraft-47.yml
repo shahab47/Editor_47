@@ -1,0 +1,158 @@
+name: Release SoundCraft 47 (Windows x64)
+
+on:
+  push:
+    tags:
+      - "soundcraft-v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to create/update (empty = soundcraft-v<config.json version>)"
+        type: string
+        default: ""
+      skip_tests:
+        description: "Skip custom unit tests during build (not recommended for releases)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-soundcraft-47-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    name: Build & Publish SoundCraft 47 (win-x64)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout Editor_47
+        uses: actions/checkout@v4
+
+      - name: Read SoundCraft 47 release metadata
+        id: meta
+        run: |
+          $cfg = Get-Content -Raw "development/soundcraft/config.json" | ConvertFrom-Json
+          $ver = [string]$cfg.soundcraft47_version
+          $upRef = [string]$cfg.ref
+          $upVer = [string]$cfg.upstream_version
+          $tag = if ("${{ github.event_name }}" -eq "push" -and "${{ github.ref_type }}" -eq "tag") {
+            "${{ github.ref_name }}"
+          } elseif ("${{ inputs.tag }}" -ne "") {
+            "${{ inputs.tag }}"
+          } else {
+            "soundcraft-v$ver"
+          }
+          "version=$ver"             | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "tag=$tag"                 | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "upstream_ref=$upRef"      | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "upstream_version=$upVer"  | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Host "Building SoundCraft 47 v$ver (tag: $tag, upstream: $upVer @ $upRef)"
+
+      - name: Install Rust stable toolchain (MSVC x64)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo registry and target directory
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            development/soundcraft/cargo_target_local/
+          key: soundcraft47-win-x64-${{ hashFiles('development/soundcraft/config.json', 'development/soundcraft/patches/*.patch', 'development/soundcraft/overlay/**') }}
+          restore-keys: |
+            soundcraft47-win-x64-
+
+      - name: Verify patches, run tests, and build SoundCraft 47 (Release)
+        run: |
+          Push-Location "development/soundcraft"
+          try {
+            $argsList = @()
+            if ("${{ inputs.skip_tests }}" -eq "true") { $argsList += "-SkipTests" }
+            & .\apply-and-build.ps1 @argsList
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } finally {
+            Pop-Location
+          }
+
+      - name: Package versioned release artifacts (.exe, .zip, SHA256SUMS.txt)
+        run: |
+          & "development/soundcraft/scripts/Package-Release.ps1" -Version "${{ steps.meta.outputs.version }}"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Generate Release Notes
+        run: |
+          $ver   = "${{ steps.meta.outputs.version }}"
+          $upVer = "${{ steps.meta.outputs.upstream_version }}"
+          $upRef = "${{ steps.meta.outputs.upstream_ref }}"
+          $sums  = (Get-Content -Raw "development/soundcraft/dist/release/SHA256SUMS.txt").Trim()
+          $exe   = "soundcraft-47-v$ver-win-x64.exe"
+          $zip   = "soundcraft-47-v$ver-win-x64.zip"
+          $bt    = [char]96
+          $fence = "$bt$bt$bt"
+          $lines = @(
+            "## SoundCraft 47 - v$ver (Windows x64)"
+            ""
+            "Built from upstream [${bt}storytold/soundcraft${bt}](https://github.com/storytold/soundcraft) ${bt}v$upVer${bt} (${bt}$upRef${bt}) using the 8 independent patches in ${bt}development/soundcraft/${bt}."
+            ""
+            "### Direct Download"
+            "- **${bt}$exe${bt}** - Ready-to-run Windows x64 executable (no installation required)"
+            "- **${bt}$zip${bt}** - Compressed portable archive (~25 MB, includes ${bt}soundcraft-47.exe${bt} + ${bt}build-info.json${bt})"
+            "- **${bt}SHA256SUMS.txt${bt}** - SHA-256 verification checksums"
+            ""
+            "### Included Patches (8 Independent Patches)"
+            "1. ${bt}001_clipboard_shortcuts.patch${bt}: Windows Ctrl+X/C/V fix (#1408) + full-span clip cut"
+            "2. ${bt}002_custom_workflow_commands.patch${bt}: Select From Event to End/Start (group-aware), single-track atomic Remove Gaps, persistent Export Range (.scraft + ruler band + Bounce Mix/Stems)"
+            "3. ${bt}003_multimonitor_windows.patch${bt}: Native OS separate Mix window with persisted monitor geometry, bidirectional Ctrl+= focus toggle, native floating dock & Transport/Big Counter/Video/Plugin windows"
+            "4. ${bt}004_ruler_drag_zoom.patch${bt}: Studio One-style unified 2D time-pinned ruler zoom (+20%) & natural hand-grab pan with distinct hover/pan/zoom Windows cursors"
+            "5. ${bt}005_user_shortcuts.patch${bt}: Non-hardcoded user shortcut overrides in ${bt}ui.json${bt} with live Setup > Keyboard Shortcuts editor (${bt}A${bt}, ${bt}Shift+A${bt}, ${bt}Shift+G${bt}, ${bt}P${bt}, ${bt}Ctrl+M${bt}, ${bt}Ctrl+Shift+M${bt}, ${bt}Ctrl+Shift+=${bt})"
+            "6. ${bt}006_ruler_selector.patch${bt}: Pro Tools-style Ruler View Selector (dropdown + right-click checklist + All/Minimal presets + Alt+Click hide)"
+            "7. ${bt}007_magnetic_clip_snap.patch${bt}: Soft magnetic clip & trim snap in SLIP mode (8 px screen radius, start+end+grabbed edges, cross-track + same-track tie-break, cyan guide line, Alt bypass, Options > Magnetic Clip Snap)"
+            "8. ${bt}008_branding_47.patch${bt}: SoundCraft 47 window titles, menu/About branding, version metadata, and custom ${bt}47${bt} app icon"
+            ""
+            "### SHA-256 Checksums"
+            "${fence}text"
+            $sums
+            $fence
+            ""
+            "Full build instructions, shortcut notes, and technical rebase guide: [${bt}development/soundcraft/README.md${bt}](https://github.com/shahab47/Editor_47/blob/main/development/soundcraft/README.md)"
+          )
+          [System.IO.File]::WriteAllText("release-notes.md", ($lines -join "`n") + "`n", (New-Object System.Text.UTF8Encoding($false)))
+
+      - name: Upload workflow build artifact backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: soundcraft-47-v${{ steps.meta.outputs.version }}-win-x64
+          path: development/soundcraft/dist/release/*
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $ver = "${{ steps.meta.outputs.version }}"
+          $files = @(
+            "development/soundcraft/dist/release/soundcraft-47-v$ver-win-x64.exe",
+            "development/soundcraft/dist/release/soundcraft-47-v$ver-win-x64.zip",
+            "development/soundcraft/dist/release/SHA256SUMS.txt"
+          )
+          $exists = $false
+          gh release view $tag 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) { $exists = $true }
+
+          if ($exists) {
+            gh release edit $tag --title "SoundCraft 47 v$ver" --notes-file release-notes.md
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            gh release upload $tag @files --clobber
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } else {
+            gh release create $tag @files --title "SoundCraft 47 v$ver" --notes-file release-notes.md --target "${{ github.sha }}"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
