@@ -1,0 +1,9 @@
+{
+  "name": "remotion",
+  "description": "Remotion video creation skills — best practices, animations, audio, captions, 3D, and more for building programmatic videos with React.",
+  "suggestedPrompts": [
+    "Create a new Remotion video composition",
+    "Add spring and interpolate animations to my Remotion component",
+    "Render my Remotion video composition to MP4"
+  ]
+}

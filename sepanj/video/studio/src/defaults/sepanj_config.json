@@ -1,0 +1,54 @@
+{
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "durationInFrames": 900,
+  "cycleSeconds": 300,
+  "bannerHoldSeconds": 30,
+  "hasAudio": false,
+  "hasAssets": false,
+  "audioFile": "audio_full.mp3",
+  "dashedStrokeFile": "dashed_stroke_only.png",
+  "episodeLabel": "Sepanj YouTube Preset (Waiting for Episode)",
+  "circle": {
+    "left": 210.75,
+    "top": -209.25,
+    "size": 1498.5
+  },
+  "redLogo": {
+    "left": 1584.75,
+    "top": 15,
+    "width": 294.75,
+    "height": 294.75
+  },
+  "topLeftBadge": {
+    "left": 0,
+    "top": 104,
+    "width": 662.25,
+    "height": 95.25
+  },
+  "upperBanner": {
+    "left": 774.75,
+    "top": 717,
+    "width": 1145.25,
+    "height": 108.75
+  },
+  "lowerBanner": {
+    "left": 774.75,
+    "top": 833.25,
+    "width": 1145.25,
+    "height": 108.75
+  },
+  "sepanjBadge": {
+    "left": 1635,
+    "top": 976,
+    "width": 202.5,
+    "height": 51.75
+  },
+  "visualizer": {
+    "left": 310,
+    "top": 718,
+    "width": 440,
+    "height": 145
+  }
+}
