@@ -54,6 +54,17 @@ Editor_47/
 │       ├── scripts/                   # [Git ✅] `env_config.py`، `raw_guard.py`، `prepare_sepanj.py`، `render_sepanj.py`
 │       └── episodes/                  # [Git ❌ ایگنور] فایل‌های خام PSD/MP3 و خروجی هر اپیزود
 │
+├── reels/                             # قالب‌های مستقل تولید ریلز اینستاگرام
+│   ├── README.md                      # [Git ✅] معرفی قالب‌های ریلز
+│   └── voice_type_1/                  # [فعال — Reels for Voices Type 1] ریلز عمودی `1080×1920`
+│       ├── README.md                  # [Git ✅] نصب و اجرای خودکار روی سیستم جدید
+│       ├── SKILL.md                   # [Git ✅] دستورالعمل و مشخصات قالب تیپ ۱
+│       ├── docs/                      # [Git ✅] معماری + لاگ تجربیات (`docs/logs/`)
+│       ├── assets/                    # [Git ✅] آواتار پیش‌فرض دائمی
+│       ├── studio/                    # [Git ✅] پروژهٔ مستقل Remotion (`VoiceReelType1.tsx`)
+│       ├── scripts/                   # [Git ✅] `env_config.py`، `raw_guard.py`، `prepare_reel.py`، `render_reel.py`
+│       └── episodes/                  # [Git ❌ ایگنور] فایل‌های پوستر و صدا و ویدیوی خروجی هر کلیپ
+│
 ├── development/                       # [فعال] توسعه و پچ‌های شخصی‌سازی برنامه‌های متن‌باز (فقط .patch!)
 │   ├── README.md                      # [Git ✅] قوانین نگهداری، اعمال و بازآفرینی پچ‌ها برای هر هوش مصنوعی
 │   ├── _template/                     # [Git ✅] قالب استاندارد (`README.md` + `upstream.json` + `patches/`)
@@ -147,6 +158,7 @@ git push origin main
 | [`atiye/reels/`](atiye/reels/) | ✅ **فعال (فاز ۱)** | زیرنویس فارسی استاندارد `.srt` ریلز اینستاگرام آتیه آنلاین (تک‌خطی، تقطیع معنایی، کنترل خودکار؛ آمادهٔ توسعه به رندر ویدیو در فاز ۲) |
 | [`sepanj/podcast/`](sepanj/podcast/) | ✅ **فعال و کامل (`v3.0`)** | ادیت فوق‌سریع، غیرمخرب و ۰-دریفتِ پادکست چندلاینهٔ سپنج با **SoundCraft** |
 | [`sepanj/video/`](sepanj/video/) | ✅ **فعال و کامل (`v1.0`)** | ساخت خودکار ویدیوی «سپنج تصویری» (`1080p @ 30fps, 1 Mbps`) از `.psd` + صدا با **Remotion** |
+| [`reels/voice_type_1/`](reels/voice_type_1/) | ✅ **فعال و کامل (`v1.0`)** | قالب مستقل **Reels for Voices Type 1** (`1080×1920`، زوم ۱۰٪، نورپردازی و پلیر اینستاگرام) |
 | [`development/`](development/) | ✅ **فعال (`SoundCraft 47 v0.21.0-47.1`)** | نگهداری پچ‌های مستقل (`.patch` + ماژول‌های `overlay/`)، آدرس ریپوهای اصلی (`upstream.json`) و سیستم بیلد قابل تکرار — شامل [`development/soundcraft/`](development/soundcraft/) با ۸ پچ و آیکون اختصاصی `47` (کلون سورس اصلی فقط در `upstream_local/` ایگنورشده) |
 | پروژه‌های آینده (مثل زیرنویس اینستاگرام) | ⏳ رزرو برای آینده | هر پروژه به‌صورت پوشهٔ مستقل در ریشه اضافه خواهد شد |
 
@@ -178,7 +190,11 @@ python atiye/reels/scripts/check_reels_srt.py --selftest
 python sepanj/video/scripts/env_config.py --bootstrap
 python sepanj/video/scripts/raw_guard.py selftest
 
-# ۵. ساخت نسخهٔ شخصی‌سازی‌شدهٔ SoundCraft 47 (v0.21.0-47.1) روی هر سیستم ویندوز:
+# ۵. تست و نصب خودکار ابزارهای ریلز صوت‌محور تیپ ۱:
+python reels/voice_type_1/scripts/env_config.py --bootstrap
+python reels/voice_type_1/scripts/raw_guard.py selftest
+
+# ۶. ساخت نسخهٔ شخصی‌سازی‌شدهٔ SoundCraft 47 (v0.21.0-47.1) روی هر سیستم ویندوز:
 cd development\soundcraft
 .\check-patches.cmd
 .\build.cmd

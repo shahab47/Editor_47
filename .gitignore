@@ -59,3 +59,8 @@ sepanj/video/studio/src/runtime/*
 !sepanj/video/studio/src/runtime/.gitkeep
 sepanj/video/studio/public/*
 !sepanj/video/studio/public/README.md
+reels/voice_type_1/studio/out/
+reels/voice_type_1/studio/src/runtime/*
+!reels/voice_type_1/studio/src/runtime/.gitkeep
+reels/voice_type_1/studio/public/*
+!reels/voice_type_1/studio/public/README.md

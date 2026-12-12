@@ -1,0 +1,22 @@
+{
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "durationInFrames": 900,
+  "hasAudio": false,
+  "hasPoster": false,
+  "audioFile": "reel_audio.mp3",
+  "posterFile": "reel_poster.jpg",
+  "avatarFile": "default_avatar.png",
+  "username": "parsi_art",
+  "timeLabel": "1h ago",
+  "zoomStart": 0.91,
+  "zoomEnd": 1.0,
+  "enableEffects": true,
+  "faceExclusionBox": {
+    "xMin": 180,
+    "xMax": 460,
+    "yMin": 130,
+    "yMax": 460
+  }
+}
