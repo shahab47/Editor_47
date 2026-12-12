@@ -1,0 +1,149 @@
+diff --git a/crates/ui-egui/src/edit_window.rs b/crates/ui-egui/src/edit_window.rs
+index 4c2c1a0..3eea7d7 100644
+--- a/crates/ui-egui/src/edit_window.rs
++++ b/crates/ui-egui/src/edit_window.rs
+@@ -14,6 +14,7 @@ use std::collections::HashSet;
+ use std::sync::Arc;
+ 
+ mod automation;
++pub(crate) mod custom_snap;
+ mod clips;
+ mod drag;
+ mod gain_line;
+diff --git a/crates/ui-egui/src/edit_window/drag.rs b/crates/ui-egui/src/edit_window/drag.rs
+index 8fc5454..8caaea5 100644
+--- a/crates/ui-egui/src/edit_window/drag.rs
++++ b/crates/ui-egui/src/edit_window/drag.rs
+@@ -58,6 +58,7 @@ pub(super) fn fade_curve_drag_value(fade: soundcraft_model::Fade, anchor: (f32,
+ /// Runs before anything is painted, against the last frame's layout.
+ pub(super) fn drive_drag(app: &mut SoundApp, ctx: &egui::Context) {
+     if app.gesture.is_none() || matches!(app.gesture, Some(Gesture::Fader { .. } | Gesture::SendFader { .. })) {
++        super::custom_snap::clear_guide(ctx);
+         return;
+     }
+     let (s, tl) = (app.engine.session_arc(), rect(app.edit_layout.timeline));
+@@ -68,6 +69,7 @@ pub(super) fn drive_drag(app: &mut SoundApp, ctx: &egui::Context) {
+             super::gain_line::drive(app, &s, tl, p, sample_at(&s, tl, p.x).max(0));
+         }
+         finish_drag(app, &s, tl, p);
++        super::custom_snap::clear_guide(ctx);
+         return;
+     }
+     let Some(p) = p else { return };
+@@ -92,10 +94,20 @@ pub(super) fn drive_drag(app: &mut SoundApp, ctx: &egui::Context) {
+                 drag.to = t2;
+             }
+             drag.plan = drag_plan(ctx, &s, app.engine.revision, &drag.clips, drag.group_companions, (drag.from, drag.to), drag.grab_at);
+-            drag.delta = move_delta(&drag.plan, &s, drag.from, at - drag.grab_at, ctx.input(|i| i.modifiers.command));
++            let (ctrl, alt) = ctx.input(|i| (i.modifiers.command, i.modifiers.alt));
++            let base = move_delta(&drag.plan, &s, drag.from, at - drag.grab_at, ctrl);
++            drag.delta = super::custom_snap::snap_move(ctx, &s, &drag.plan, base, app.ui.magnetic_clip_snap && !ctrl && !alt);
++        }
++        Some(Gesture::TrimStart { clip, to, .. }) => {
++            let (ctrl, alt) = ctx.input(|i| (i.modifiers.command, i.modifiers.alt));
++            let base = trim_drag_snap(&s, *clip, at, true, ctrl);
++            *to = super::custom_snap::snap_trim(ctx, &s, *clip, true, base, app.ui.magnetic_clip_snap && !ctrl && !alt);
++        }
++        Some(Gesture::TrimEnd { clip, to, .. }) => {
++            let (ctrl, alt) = ctx.input(|i| (i.modifiers.command, i.modifiers.alt));
++            let base = trim_drag_snap(&s, *clip, at, false, ctrl);
++            *to = super::custom_snap::snap_trim(ctx, &s, *clip, false, base, app.ui.magnetic_clip_snap && !ctrl && !alt);
+         }
+-        Some(Gesture::TrimStart { clip, to, .. }) => *to = trim_drag_snap(&s, *clip, at, true, ctx.input(|i| i.modifiers.command)),
+-        Some(Gesture::TrimEnd { clip, to, .. }) => *to = trim_drag_snap(&s, *clip, at, false, ctx.input(|i| i.modifiers.command)),
+         Some(Gesture::MidiClip { to, .. }) => *to = at,
+         Some(Gesture::Fade { clip, fade_in, to, .. }) => {
+             if let Some(range) = s.find_clip(*clip).and_then(|(_, c)| fade_drag_range(c, *fade_in, at)) {
+@@ -259,8 +271,8 @@ pub(super) struct DragPlan {
+     pub(super) moving: Vec<MovingClip>,
+     clips: Vec<ClipId>,
+     mode: EditMode,
+-    moving_ids: Vec<ClipId>,
+-    grabbed: Option<Clip>,
++    pub(super) moving_ids: Vec<ClipId>,
++    pub(super) grabbed: Option<Clip>,
+ }
+ 
+ #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+diff --git a/crates/ui-egui/src/edit_window/overlay.rs b/crates/ui-egui/src/edit_window/overlay.rs
+index 3dc7216..e66528e 100644
+--- a/crates/ui-egui/src/edit_window/overlay.rs
++++ b/crates/ui-egui/src/edit_window/overlay.rs
+@@ -108,6 +108,7 @@ pub(super) fn overlay(app: &mut SoundApp, ui: &mut Ui, tl: Rect, area: Rect) {
+             }
+         }
+     }
++    super::custom_snap::draw_guide(ui, s, tl, area);
+     if let Some(Gesture::MidiClip { track, from, to }) = &app.gesture
+         && let Some(r) = midi_clip_span(s, *track, *from, *to)
+         && let Some((_, row)) = app.edit_layout.rows.iter().find(|(i, _)| *i == track.0)
+diff --git a/crates/ui-egui/src/lib.rs b/crates/ui-egui/src/lib.rs
+index 804858c..4f81086 100644
+--- a/crates/ui-egui/src/lib.rs
++++ b/crates/ui-egui/src/lib.rs
+@@ -181,6 +181,8 @@ pub struct UiState {
+     pub show_video: bool,
+     pub show_video_universe: bool,
+     pub video_burn_in: bool,
++    #[serde(default = "edit_window::custom_snap::default_enabled")]
++    pub magnetic_clip_snap: bool,
+     pub workspace_dir: String,
+     pub configurations: Vec<(String, Value)>,
+     /// Interface language (`ui.language`).
+@@ -258,6 +260,7 @@ impl Default for UiState {
+             show_video: false,
+             show_video_universe: false,
+             video_burn_in: false,
++            magnetic_clip_snap: edit_window::custom_snap::default_enabled(),
+             workspace_dir: String::new(),
+             configurations: Vec::new(),
+             language: localization::Language::default(),
+diff --git a/crates/ui-egui/src/menus.rs b/crates/ui-egui/src/menus.rs
+index 2202f27..4375c18 100644
+--- a/crates/ui-egui/src/menus.rs
++++ b/crates/ui-egui/src/menus.rs
+@@ -87,6 +87,7 @@ pub const UI_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
+     ("ui.undo_levels", "Levels of Undo", "", None),
+     ("ui.sends_default", "Sends Default to", "", None),
+     ("ui.agent_settings", "Agent Settings", "", None),
++    ("ui.magnetic_clip_snap", "Magnetic Clip Snap", "Options > Magnetic Clip Snap", None),
+ ];
+ 
+ /// Extra catalog mappings handled by the UI layer.
+@@ -257,6 +258,7 @@ pub fn tree() -> Vec<MenuNode> {
+         insert_path(&mut roots, line);
+     }
+     insert_path(&mut roots, "Window > Reset Panel Layout");
++    insert_path(&mut roots, "Options > Magnetic Clip Snap");
+     // Not in the observed catalog either; Pro Tools lists it right under Identify Sync Point.
+     if let Some(clip) = roots.iter_mut().find(|n| n.path == "Clip") {
+         let at = clip.children.iter().position(|n| n.path == "Clip > Identify Sync Point").map_or(clip.children.len(), |i| i + 1);
+@@ -435,7 +437,7 @@ pub fn item_state(app: &SoundApp, path: &str, id: Option<&str>) -> (bool, bool)
+             Some(i)
+                 if i.starts_with("window.")
+                     || i.starts_with("view.mix_section")
+-                    || matches!(i, "audiosuite.process" | "ui.dock" | "ui.dock.reset") =>
++                    || matches!(i, "audiosuite.process" | "ui.dock" | "ui.dock.reset" | "ui.magnetic_clip_snap") =>
+             {
+                 true
+             }
+@@ -457,6 +459,7 @@ fn checked_state(app: &SoundApp, path: &str, id: Option<&str>) -> bool {
+     match id {
+         Some("options.loop_playback") => e.loop_playback,
+         Some("options.loop_record") => e.loop_record,
++        Some("ui.magnetic_clip_snap") => app.ui.magnetic_clip_snap,
+         Some("options.quickpunch") => e.quickpunch,
+         Some("options.pre_post_roll") => e.pre_post_roll,
+         Some("options.link_timeline_edit") => e.link_timeline_edit,
+@@ -780,6 +783,11 @@ pub fn run_ui_command(app: &mut SoundApp, id: &str, p: &Value) -> Option<Result<
+         }
+         "window.io_setup" => toggle(&mut app.ui.show_io_setup),
+         "window.shortcuts" => toggle(&mut app.ui.show_shortcuts),
++        "ui.magnetic_clip_snap" => {
++            let r = toggle(&mut app.ui.magnetic_clip_snap);
++            app.recent_changed = true;
++            r
++        }
+         "window.color_palette" => toggle(&mut app.ui.show_color_palette),
+         "window.disk_usage" => toggle(&mut app.ui.show_disk_usage),
+         "window.system_usage" => toggle(&mut app.ui.show_system_usage),

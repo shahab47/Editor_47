@@ -1,0 +1,151 @@
+diff --git a/apps/soundcraft/build.rs b/apps/soundcraft/build.rs
+index e893ae2..41b20db 100644
+--- a/apps/soundcraft/build.rs
++++ b/apps/soundcraft/build.rs
+@@ -34,6 +34,7 @@ fn main() {
+     println!("cargo:rerun-if-env-changed=SOUNDCRAFT_REQUIRE_WINRES");
+     println!("cargo:rerun-if-env-changed=SOUNDCRAFT_VERSION");
+     println!("cargo:rerun-if-env-changed=SOUNDCRAFT_OVERRIDE_VERSION");
++    println!("cargo:rerun-if-env-changed=SOUNDCRAFT_47_VERSION");
+     let built_version = if nightly {
+         // The feed identity is SOUNDCRAFT_VERSION. The packaging scripts (packaging/env.sh and the
+         // Linux package.sh, inherited from PhotoCraft) set the same value as
+@@ -47,7 +48,11 @@ fn main() {
+             }
+         }
+     } else {
+-        std::env::var("CARGO_PKG_VERSION").unwrap_or_default()
++        let base = std::env::var("CARGO_PKG_VERSION").unwrap_or_default();
++        std::env::var("SOUNDCRAFT_47_VERSION")
++            .ok()
++            .filter(|v| !v.trim().is_empty())
++            .unwrap_or_else(|| format!("{base}-47.1"))
+     };
+     println!("cargo:rustc-env=SOUNDCRAFT_BUILT_VERSION={built_version}");
+     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
+@@ -55,16 +60,14 @@ fn main() {
+     }
+     let mut res = winresource::WindowsResource::new();
+     res.set_icon(build_channel::windows_icon_path(nightly))
+-        .set("ProductName", if nightly { "SoundCraft Nightly" } else { "SoundCraft" })
+-        .set("FileDescription", if nightly { "SoundCraft Nightly digital audio workstation" } else { "SoundCraft digital audio workstation" })
++        .set("ProductName", if nightly { "SoundCraft 47 Nightly" } else { "SoundCraft 47" })
++        .set("FileDescription", if nightly { "SoundCraft 47 Nightly digital audio workstation" } else { "SoundCraft 47 digital audio workstation" })
+         .set("CompanyName", "Learning Machines LLC")
+         .set("LegalCopyright", "Copyright (c) the SoundCraft authors. MIT OR Apache-2.0.")
+         .set("OriginalFilename", "soundcraft.exe")
+         .set("InternalName", "soundcraft");
+-    if nightly {
+-        // The Launcher verifies the PE ProductVersion against the exact feed identity, not FileVersion.
+-        res.set("ProductVersion", &built_version);
+-    }
++    // Report the exact custom SoundCraft 47 version in Windows PE metadata too.
++    res.set("ProductVersion", &built_version);
+     if let Err(e) = res.compile() {
+         if std::env::var_os("SOUNDCRAFT_REQUIRE_WINRES").is_some() {
+             // The workspace denies `clippy::panic`, build scripts included: stop the build with
+diff --git a/apps/soundcraft/src/native_menu.rs b/apps/soundcraft/src/native_menu.rs
+index b307516..131117b 100644
+--- a/apps/soundcraft/src/native_menu.rs
++++ b/apps/soundcraft/src/native_menu.rs
+@@ -31,8 +31,8 @@ impl NativeMenu {
+         let menu = Menu::new();
+         let (tx, events) = channel();
+         let mut native = Self { menu, entries: Vec::new(), events, last_sync: None };
+-        let app_menu = Submenu::new("SoundCraft", true);
+-        native.add_item(app, &app_menu, "About SoundCraft", "", Some("window.about".into()))?;
++        let app_menu = Submenu::new("SoundCraft 47", true);
++        native.add_item(app, &app_menu, "About SoundCraft 47", "", Some("window.about".into()))?;
+         native.add_item(app, &app_menu, "Preferences...", "", Some("setup.preferences".into()))?;
+         native.add_item(app, &app_menu, "Session Info", "", Some("window.session_info".into()))?;
+         native.add_item(app, &app_menu, "Session Audio Health", "", Some("window.audio_health".into()))?;
+diff --git a/crates/ui-egui/src/menus.rs b/crates/ui-egui/src/menus.rs
+index 2202f27..2ec04d7 100644
+--- a/crates/ui-egui/src/menus.rs
++++ b/crates/ui-egui/src/menus.rs
+@@ -27,7 +27,7 @@ pub const UI_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
+     ("window.narrow_mix", "Narrow Mix", "View > Narrow Mix", Some("Cmd+Alt+M")),
+     ("window.session_info", "Session Info", "", None),
+     ("window.audio_health", "Session Audio Health", "", None),
+-    ("window.about", "About SoundCraft", "", None),
++    ("window.about", "About SoundCraft 47", "", None),
+     ("window.close", "Close Window", "Window > Close Window", Some("Cmd+W")),
+     ("window.hide_floating", "Hide All Floating Windows", "Window > Hide All Floating Windows", Some("Cmd+Ctrl+W")),
+     ("window.plugin", "Show Plugin Window", "", None),
+@@ -290,9 +290,9 @@ pub fn menu_bar(app: &mut SoundApp, ui: &mut egui::Ui) {
+         ui,
+         |ui| {
+             egui::MenuBar::new().ui(ui, |ui| {
+-                ui.menu_button(crate::localization::text("SoundCraft"), |ui| {
++                ui.menu_button(crate::localization::text("SoundCraft 47"), |ui| {
+                     ui.add_enabled_ui(menu_entries_enabled, |ui| {
+-                        if ui.button(crate::localization::text("About SoundCraft")).clicked() {
++                        if ui.button(crate::localization::text("About SoundCraft 47")).clicked() {
+                             app.ui.show_about = true;
+                         }
+                         if ui.add_enabled(preferences_enabled, egui::Button::new(crate::localization::text("Preferences..."))).clicked() {
+diff --git a/crates/ui-egui/src/os_window.rs b/crates/ui-egui/src/os_window.rs
+index b96b736..0fbad61 100644
+--- a/crates/ui-egui/src/os_window.rs
++++ b/crates/ui-egui/src/os_window.rs
+@@ -43,8 +43,8 @@ pub fn app_id() -> &'static str {
+ 
+ pub const fn name_for(identity: LaunchIdentity) -> &'static str {
+     match identity {
+-        LaunchIdentity::Stable => "SoundCraft",
+-        LaunchIdentity::NightlyV1 => "SoundCraft Nightly",
++        LaunchIdentity::Stable => "SoundCraft 47",
++        LaunchIdentity::NightlyV1 => "SoundCraft 47 Nightly",
+     }
+ }
+ 
+@@ -67,6 +67,12 @@ mod tests {
+     fn extra_windows_carry_the_app_id() {
+         assert_eq!(super::builder().app_id.as_deref(), Some("ai.storyteller.soundcraft"));
+     }
++
++    #[test]
++    fn custom_branding_47_window_name() {
++        assert_eq!(super::name_for(super::LaunchIdentity::Stable), "SoundCraft 47");
++        assert_eq!(super::name_for(super::LaunchIdentity::NightlyV1), "SoundCraft 47 Nightly");
++    }
+ }
+ 
+ #[cfg(test)]
+diff --git a/crates/ui-egui/src/panels/about.rs b/crates/ui-egui/src/panels/about.rs
+index 8e00883..a3dc479 100644
+--- a/crates/ui-egui/src/panels/about.rs
++++ b/crates/ui-egui/src/panels/about.rs
+@@ -7,8 +7,8 @@ pub(super) fn about(app: &mut SoundApp, ctx: &egui::Context) {
+         return;
+     }
+     let tab_id = egui::Id::unique("about_tab");
+-    egui::Window::new(crate::localization::text("About SoundCraft"))
+-        .id(egui::Id::unique("About SoundCraft"))
++    egui::Window::new(crate::localization::text("About SoundCraft 47"))
++        .id(egui::Id::unique("About SoundCraft 47"))
+         .open(&mut open)
+         .default_size(vec2(820.0, 420.0))
+         .collapsible(false)
+diff --git a/crates/ui-egui/src/preferences.rs b/crates/ui-egui/src/preferences.rs
+index 6f9be5e..e9ff70a 100644
+--- a/crates/ui-egui/src/preferences.rs
++++ b/crates/ui-egui/src/preferences.rs
+@@ -1623,7 +1623,7 @@ mod tests {
+                 app,
+             );
+         harness.run_steps(4);
+-        harness.get_by_label("SoundCraft").click();
++        harness.get_by_label("SoundCraft 47").click();
+         harness.run_steps(2);
+         harness.get_by_label("Preferences...").click();
+         harness.run_steps(2);
+@@ -1644,7 +1644,7 @@ mod tests {
+                 app,
+             );
+         harness.run_steps(4);
+-        harness.get_by_label("SoundCraft").click();
++        harness.get_by_label("SoundCraft 47").click();
+         harness.run_steps(2);
+         assert!(harness.get_by_label("Preferences...").accesskit_node().is_disabled());
+     }

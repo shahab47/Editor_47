@@ -1,0 +1,10 @@
+{
+  "repo": "storytold/soundcraft",
+  "ref": "b85d3a5325e4c412386b519c5ad357b980a56598",
+  "upstream_version": "0.21.0",
+  "soundcraft47_version": "0.21.0-47.1",
+  "binary_name": "soundcraft-47.exe",
+  "upstream_dir": "upstream_local",
+  "build_dir": "build_local",
+  "cargo_target_dir": "cargo_target_local"
+}

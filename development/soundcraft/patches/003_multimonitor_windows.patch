@@ -1,0 +1,367 @@
+diff --git a/crates/ui-egui/src/app.rs b/crates/ui-egui/src/app.rs
+index 0709e57..a5ff557 100644
+--- a/crates/ui-egui/src/app.rs
++++ b/crates/ui-egui/src/app.rs
+@@ -76,6 +76,8 @@ impl SoundApp {
+             palette: palette::PaletteState::default(),
+             preferences: preferences::PreferencesState::default(),
+             focus_mix: false,
++            focus_edit: false,
++            mix_focused: false,
+             edit_scroll_into_view: None,
+             mix_scroll_into_view: None,
+             synthetic: Vec::new(),
+@@ -380,6 +382,7 @@ impl SoundApp {
+         // `DragValue` and text completion), so checking afterwards would see them missing, leave
+         // the batch pending, and inject the same edit/navigation/cut again next frame.
+         let received_synthetic = self.pass_received_synthetic(&ctx);
++        crate::custom_windows::apply_root_focus(self, &ctx);
+         shortcuts::handle(self, &ctx);
+         self.sample_drop_targets.clear();
+         if !self.native_menu_bar {
+@@ -452,7 +455,7 @@ impl SoundApp {
+         }
+         // Here, not in logic(): a covered or minimized window runs only logic(), with no vsync to pace it.
+         if self.meters_live() {
+-            let hz = if self.ui.window == MainWindow::Mix { 60 } else { 30 };
++            let hz = if self.ui.window == MainWindow::Mix || self.ui.mix_separate { 60 } else { 30 };
+             ctx.request_repaint_after(std::time::Duration::from_millis(1000 / hz));
+         } else if self.main_meter.is_moving() || self.meters.values().any(MeterDisplay::is_moving) {
+             ctx.request_repaint_after(std::time::Duration::from_millis(80));
+diff --git a/crates/ui-egui/src/docking.rs b/crates/ui-egui/src/docking.rs
+index 0cd889d..68f32f6 100644
+--- a/crates/ui-egui/src/docking.rs
++++ b/crates/ui-egui/src/docking.rs
+@@ -767,7 +767,7 @@ pub fn show(app: &mut crate::SoundApp, ui: &mut egui::Ui, window: crate::MainWin
+     let specs = std::mem::take(&mut app.docks.specs);
+     // Floating windows stay inside the app window; a drop at an empty window edge makes a dock there, and the top and
+     // bottom edges take frames (`DockConfig::default()`).
+-    let config = DockConfig::default().native_windows(false);
++    let config = DockConfig::default().native_windows(true);
+     let output = ui
+         .push_id(area_id(window), |ui| {
+             let mut panels = Panels { app: &mut *app, edit };
+diff --git a/crates/ui-egui/src/lib.rs b/crates/ui-egui/src/lib.rs
+index 804858c..7916698 100644
+--- a/crates/ui-egui/src/lib.rs
++++ b/crates/ui-egui/src/lib.rs
+@@ -32,6 +32,7 @@ pub mod localization;
+ pub mod menus;
+ pub mod mix_window;
+ pub mod os_window;
++pub mod custom_windows;
+ pub mod palette;
+ pub mod panels;
+ pub mod plugin_windows;
+@@ -167,6 +168,8 @@ pub struct UiState {
+     /// The Mix window lives in its own native window (Window › Mix in Separate Window); the main
+     /// window then always shows Edit.
+     pub mix_separate: bool,
++    #[serde(default)]
++    pub mix_window: custom_windows::MixWindowLayout,
+     pub show_io_setup: bool,
+     pub show_shortcuts: bool,
+     pub show_clip_effects: bool,
+@@ -245,6 +248,7 @@ impl Default for UiState {
+             sends_default: preferences::SendsDefault::default(),
+             audio: soundcraft_playback::AudioConfig::default(),
+             mix_separate: false,
++            mix_window: custom_windows::MixWindowLayout::default(),
+             show_io_setup: false,
+             show_shortcuts: false,
+             show_clip_effects: false,
+@@ -470,6 +474,10 @@ pub struct SoundApp {
+     pub preferences: preferences::PreferencesState,
+     /// Bring the separate Mix window to the front on the next frame.
+     pub(crate) focus_mix: bool,
++    /// Bring the main (Edit) window to the front on the next frame.
++    pub(crate) focus_edit: bool,
++    /// Whether the separate Mix viewport currently has OS focus.
++    pub(crate) mix_focused: bool,
+     /// Scroll Into View: the track each window brings to its top (Edit) or left (Mix) when it
+     /// next draws, so a window not on screen catches up when it is shown.
+     pub(crate) edit_scroll_into_view: Option<TrackId>,
+diff --git a/crates/ui-egui/src/menus.rs b/crates/ui-egui/src/menus.rs
+index 2202f27..73a30fb 100644
+--- a/crates/ui-egui/src/menus.rs
++++ b/crates/ui-egui/src/menus.rs
+@@ -16,7 +16,7 @@ pub const UI_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
+     ("window.mix", "Mix", "Window > Mix", Some("Cmd+=")),
+     ("window.edit", "Edit", "Window > Edit", Some("Cmd+=")),
+     ("window.toggle_mix_edit", "Toggle Mix/Edit", "", Some("Cmd+=")),
+-    ("window.mix_separate", "Mix in Separate Window", "", None),
++    ("window.mix_separate", "Mix in Separate Window", "Window > Mix in Separate Window", None),
+     ("window.transport", "Transport", "Window > Transport", Some("Cmd+1")),
+     ("window.big_counter", "Big Counter", "Window > Big Counter", Some("Cmd+3")),
+     ("window.memory_locations", "Memory Locations", "Window > Memory Locations", Some("Cmd+5")),
+@@ -279,6 +279,8 @@ pub fn tree() -> Vec<MenuNode> {
+     for (path, _) in MENU_WINDOWS {
+         insert_path(&mut roots, path);
+     }
++    insert_path(&mut roots, "Window > Mix in Separate Window");
++    crate::custom_windows::place_mix_separate_item(&mut roots);
+     roots
+ }
+ 
+@@ -334,18 +336,6 @@ pub fn menu_bar(app: &mut SoundApp, ui: &mut egui::Ui) {
+                                         egui::RichText::new(crate::localization::text("Processes selected clips offline")).small().color(t.text_dim),
+                                     );
+                                 }
+-                                if root.path == "Window" {
+-                                    ui.separator();
+-                                    let mut separate = app.ui.mix_separate;
+-                                    if ui
+-                                        .checkbox(&mut separate, crate::localization::text("Mix in Separate Window"))
+-                                        .on_hover_text(crate::localization::text("Show Edit and Mix at once, e.g. one per monitor"))
+-                                        .changed()
+-                                    {
+-                                        let _ = run_ui_command(app, "window.mix_separate", &json!({"value": separate}));
+-                                        ui.close();
+-                                    }
+-                                }
+                             })
+                         });
+                     });
+@@ -472,6 +462,7 @@ fn checked_state(app: &SoundApp, path: &str, id: Option<&str>) -> bool {
+         Some("view.main_counter") => path.rsplit(" > ").next().map(ruler_id).is_some_and(|r| e.main_counter.id() == r),
+         Some("window.mix") => app.ui.window == MainWindow::Mix,
+         Some("window.edit") => app.ui.window == MainWindow::Edit,
++        Some("window.mix_separate") => app.ui.mix_separate,
+         Some("window.track_list") => app.ui.show_tracks_list,
+         Some("window.clip_list_view") | Some("window.clip_list") => app.ui.show_clip_list,
+         Some("window.narrow_mix") => app.ui.narrow_mix,
+@@ -729,13 +720,7 @@ pub fn run_ui_command(app: &mut SoundApp, id: &str, p: &Value) -> Option<Result<
+             json!({"window": "edit"})
+         }
+         "window.toggle_mix_edit" => {
+-            if app.ui.mix_separate {
+-                // Both are on screen: bring the Mix window forward instead.
+-                app.focus_mix = true;
+-            } else {
+-                app.ui.window = if app.ui.window == MainWindow::Edit { MainWindow::Mix } else { MainWindow::Edit };
+-            }
+-            json!({"window": app.ui.window})
++            crate::custom_windows::toggle_mix_edit(app)
+         }
+         "window.transport" => toggle(&mut app.ui.show_transport),
+         "window.big_counter" => toggle(&mut app.ui.show_big_counter),
+diff --git a/crates/ui-egui/src/mix_window.rs b/crates/ui-egui/src/mix_window.rs
+index 2c3635b..574c014 100644
+--- a/crates/ui-egui/src/mix_window.rs
++++ b/crates/ui-egui/src/mix_window.rs
+@@ -38,24 +38,12 @@ pub fn show(app: &mut SoundApp, ui: &mut Ui) {
+ /// be seen at once, e.g. one per monitor. Closing that window brings Mix back into the main one.
+ /// Backends without multiple windows show it as a floating egui window instead.
+ pub fn show_separate(app: &mut SoundApp, ctx: &egui::Context) {
+-    let title = format!("{}  —  {}", app.engine.session().name, crate::localization::text("Mix"));
+-    let builder = egui::ViewportBuilder::default().with_title(title).with_inner_size([1100.0, 720.0]).with_min_inner_size([480.0, 320.0]);
+-    ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("soundcraft.mix"), builder, |ui, _class| {
+-        ui.set_style(ui.ctx().global_style());
+-        if std::mem::take(&mut app.focus_mix) {
+-            ui.ctx().send_viewport_cmd(egui::ViewportCommand::Focus);
+-        }
+-        show(app, ui);
+-        if ui.ctx().input(|i| i.viewport().close_requested()) {
+-            separate_closed(app);
+-        }
+-    });
++    crate::custom_windows::show_separate_mix(app, ctx);
+ }
+ 
+ /// The separate Mix window was closed: Mix goes back into the main window.
+ pub fn separate_closed(app: &mut SoundApp) {
+-    app.ui.mix_separate = false;
+-    app.ui.window = crate::MainWindow::Mix;
++    crate::custom_windows::close_separate_mix(app);
+ }
+ 
+ /// Whether a track has a strip in the Mix window: the Edit window's rule (unhidden, every folder above it open),
+diff --git a/crates/ui-egui/src/panels/plugins.rs b/crates/ui-egui/src/panels/plugins.rs
+index c1da308..5f03494 100644
+--- a/crates/ui-egui/src/panels/plugins.rs
++++ b/crates/ui-egui/src/panels/plugins.rs
+@@ -28,6 +28,7 @@ pub(super) fn plugin_windows(app: &mut SoundApp, ctx: &egui::Context) {
+     let mut closed = Vec::new();
+     // Each window's open Presets menu: its popup layer, which isn't the window's.
+     let mut popups: Vec<(egui::LayerId, (soundcraft_model::TrackId, usize))> = Vec::new();
++    let mut focused_window = None;
+     // By index: a window's controls may open another window, which joins the end of the list.
+     let mut i = 0;
+     while let Some(&at) = app.ui.plugin_windows.get(i) {
+@@ -51,31 +52,18 @@ pub(super) fn plugin_windows(app: &mut SoundApp, ctx: &egui::Context) {
+         let role_name = crate::localization::text(if role == Role::Reusable { "reusable window" } else { "kept window" });
+         let focus_into = app.ui.plugin_window_focus.into == Some(at);
+         let mut open = true;
+-        let mut window = egui::Window::new(format!("{place} · {} · {role_name}", info.name))
+-            .id(window_id(at))
+-            .open(&mut open)
+-            .default_width(340.0)
+-            .default_pos(egui::pos2(ctx.content_rect().width() - 380.0, 120.0));
+-        // The reusable window now showing another plugin stays where it stood.
+-        if let Some((new, old)) = app.ui.plugin_window_focus.replaced
+-            && new == at
+-        {
+-            if let Some(r) = ctx.memory(|m| m.area_rect(window_id(old))) {
+-                window = window.current_pos(r.min);
+-            }
++        let title = format!("{place} · {} · {role_name}", info.name);
++        let key = if role == Role::Reusable { "plugin.reusable".to_string() } else { format!("plugin.kept.{}.{slot}", tid.0) };
++        if app.ui.plugin_window_focus.replaced.is_some_and(|(new, _)| new == at) {
+             app.ui.plugin_window_focus.replaced = None;
+         }
+-        if focus_into {
+-            ctx.move_to_top(egui::LayerId::new(egui::Order::Middle, window_id(at)));
+-            // A collapsed window opens out, so focus has a control to move to.
+-            let id = window_id(at).with("collapsing");
+-            let mut collapsing = egui::collapsing_header::CollapsingState::load_with_default_open(ctx, id, true);
+-            if !collapsing.is_open() {
+-                collapsing.set_open(true);
+-                collapsing.store(ctx);
+-            }
+-        }
+-        let shown = window.show(ctx, |ui| {
++        let pos_key = egui::Id::unique(("soundcraft.plugin.last_pos", tid.0, slot));
++        let mut spec = crate::custom_windows::ToolWindowSpec::new(&key, &title, [380.0, 440.0]);
++        spec.min_size = [300.0, 180.0];
++        spec.persist = role == Role::Reusable;
++        spec.focus = focus_into;
++        spec.fallback_pos = ctx.data(|d| d.get_temp::<[f32; 2]>(pos_key));
++        let outcome = crate::custom_windows::show_tool_window(app, ctx, &spec, &mut open, |app, ui| {
+             ui.horizontal(|ui| {
+                 let mut kept = role == Role::Kept;
+                 let toggle = ui
+@@ -138,6 +126,7 @@ pub(super) fn plugin_windows(app: &mut SoundApp, ctx: &egui::Context) {
+             }
+             if instrument && ins.plugin == crate::sampler_window::SAMPLER {
+                 crate::sampler_window::sample_strip(app, ui, tid, &ins);
++                crate::sampler_window::drop_target(app, ui.ctx(), ui.max_rect(), tid);
+                 ui.add_space(4.0);
+             }
+             if info.id == "eq_7band" || info.id == "eq_1band" {
+@@ -218,17 +207,15 @@ pub(super) fn plugin_windows(app: &mut SoundApp, ctx: &egui::Context) {
+                 });
+             });
+         });
+-        // Focus moved only if the window's body was drawn; otherwise the next frame tries again.
+-        let body_drawn = shown.as_ref().is_some_and(|w| w.inner.is_some());
+-        if let Some(w) = shown
+-            && instrument
+-            && ins.plugin == crate::sampler_window::SAMPLER
+-        {
+-            crate::sampler_window::drop_target(app, ctx, w.response.rect, tid);
++        if let Some(pos) = outcome.outer_pos {
++            ctx.data_mut(|d| d.insert_temp(pos_key, pos));
+         }
+-        if focus_into && body_drawn {
++        if focus_into {
+             app.ui.plugin_window_focus.into = None;
+         }
++        if outcome.focused {
++            focused_window = Some(at);
++        }
+         if !open {
+             closed.push(at);
+         }
+@@ -248,9 +235,11 @@ pub(super) fn plugin_windows(app: &mut SoundApp, ctx: &egui::Context) {
+     // The window keyboard focus is in, for Hide All to return focus from. Focus in a window's
+     // Presets menu is in that window.
+     let layer = ctx.memory(|m| m.focused()).and_then(|f| ctx.read_response(f)).map(|r| r.layer_id);
+-    let holder = layer.and_then(|l| {
+-        let in_popup = popups.iter().find(|(p, _)| *p == l).map(|(_, at)| *at);
+-        in_popup.or_else(|| app.ui.plugin_windows.iter().copied().find(|at| window_id(*at) == l.id))
++    let holder = focused_window.or_else(|| {
++        layer.and_then(|l| {
++            let in_popup = popups.iter().find(|(p, _)| *p == l).map(|(_, at)| *at);
++            in_popup.or_else(|| app.ui.plugin_windows.iter().copied().find(|at| window_id(*at) == l.id))
++        })
+     });
+     app.ui.plugin_window_focus.holder = holder.filter(|at| app.ui.plugin_windows.contains(at));
+ }
+diff --git a/crates/ui-egui/src/panels/transport.rs b/crates/ui-egui/src/panels/transport.rs
+index 9d39e1a..2f38b20 100644
+--- a/crates/ui-egui/src/panels/transport.rs
++++ b/crates/ui-egui/src/panels/transport.rs
+@@ -2,16 +2,10 @@ use super::{Align2, Rect, Sense, SoundApp, Tokens, json, mono, pos2, vec2};
+ 
+ pub(super) fn transport_window(app: &mut SoundApp, ctx: &egui::Context) {
+     let mut open = app.ui.show_transport;
+-    if !open {
+-        return;
+-    }
+     let t = Tokens::current();
+-    egui::Window::new(crate::localization::text("Transport"))
+-        .id(egui::Id::unique("Transport"))
+-        .open(&mut open)
+-        .resizable(false)
+-        .default_pos(pos2(400.0, 500.0))
+-        .show(ctx, |ui| {
++    let mut spec = crate::custom_windows::ToolWindowSpec::new("transport", crate::localization::text("Transport"), [330.0, 118.0]);
++    spec.min_size = [260.0, 72.0];
++    crate::custom_windows::show_tool_window(app, ctx, &spec, &mut open, |app, ui| {
+             let flags = app.engine.session().edit.flags.clone();
+             let expanded = flags.contains("view.transport.expanded");
+             ui.horizontal(|ui| {
+@@ -109,14 +103,9 @@ pub(super) fn transport_window(app: &mut SoundApp, ctx: &egui::Context) {
+ 
+ pub(super) fn big_counter(app: &mut SoundApp, ctx: &egui::Context) {
+     let mut open = app.ui.show_big_counter;
+-    if !open {
+-        return;
+-    }
+-    egui::Window::new(crate::localization::text("Big Counter"))
+-        .id(egui::Id::unique("Big Counter"))
+-        .open(&mut open)
+-        .default_size(vec2(520.0, 110.0))
+-        .show(ctx, |ui| {
++    let mut spec = crate::custom_windows::ToolWindowSpec::new("big_counter", crate::localization::text("Big Counter"), [520.0, 110.0]);
++    spec.min_size = [220.0, 64.0];
++    crate::custom_windows::show_tool_window(app, ctx, &spec, &mut open, |app, ui| {
+             let s = app.engine.session();
+             let txt = s.format_position(app.position(), s.edit.main_counter);
+             let r = ui.available_rect_before_wrap();
+diff --git a/crates/ui-egui/src/panels/video_window.rs b/crates/ui-egui/src/panels/video_window.rs
+index 4e50087..4ecef44 100644
+--- a/crates/ui-egui/src/panels/video_window.rs
++++ b/crates/ui-egui/src/panels/video_window.rs
+@@ -72,12 +72,9 @@ fn video(app: &mut SoundApp, ctx: &egui::Context) {
+         .clamp(0.2, 5.0);
+     let mut open = true;
+     let mut burn = app.ui.video_burn_in;
+-    egui::Window::new(crate::localization::text("Video"))
+-        .id(egui::Id::unique("Video"))
+-        .open(&mut open)
+-        .default_size(vec2(480.0, 480.0 / aspect + 28.0))
+-        .resizable(true)
+-        .show(ctx, |ui| {
++    let mut spec = crate::custom_windows::ToolWindowSpec::new("video", crate::localization::text("Video"), [480.0, 480.0 / aspect + 32.0]);
++    spec.min_size = [200.0, 140.0];
++    crate::custom_windows::show_tool_window(app, ctx, &spec, &mut open, |app, ui| {
+             ui.horizontal(|ui| {
+                 crate::widgets::checkbox(ui, &mut burn, crate::localization::text("Timecode burn-in"));
+                 let text = video_status_text(app, pic.as_ref());
+@@ -142,12 +139,10 @@ fn universe(app: &mut SoundApp, ctx: &egui::Context) {
+     let pos = app.position();
+     let mut open = true;
+     let mut locate = None;
+-    egui::Window::new(crate::localization::text("Video Universe"))
+-        .id(egui::Id::unique("Video Universe"))
+-        .open(&mut open)
+-        .default_size(vec2(640.0, 90.0))
+-        .resizable(true)
+-        .show(ctx, |ui| {
++    let root_w = ctx.content_rect().width();
++    let mut spec = crate::custom_windows::ToolWindowSpec::new("video_universe", crate::localization::text("Video Universe"), [640.0, 96.0]);
++    spec.min_size = [240.0, 72.0];
++    crate::custom_windows::show_tool_window(app, ctx, &spec, &mut open, |app, ui| {
+             let avail = ui.available_rect_before_wrap();
+             let (r, resp) = ui.allocate_exact_size(vec2(avail.width().max(120.0), 64.0), Sense::click_and_drag());
+             let painter = ui.painter_at(r);
+@@ -193,7 +188,7 @@ fn universe(app: &mut SoundApp, ctx: &egui::Context) {
+             // The Edit window's visible range and the playhead.
+             let spp = s.edit.zoom.samples_per_px.max(1e-6);
+             let vs = s.edit.zoom.scroll.max(0);
+-            let ve = vs.saturating_add((spp * f64::from(ui.ctx().content_rect().width())) as i64);
++            let ve = vs.saturating_add((spp * f64::from(root_w)) as i64);
+             let view = Rect::from_min_max(pos2(x_at(vs), r.min.y + 1.0), pos2(x_at(ve).min(r.max.x), r.max.y - 1.0));
+             painter.rect_stroke(view, 0.0, egui::Stroke::new(1.0, Color32::from_rgb(230, 200, 80)), egui::StrokeKind::Inside);
+             let px = x_at(pos);

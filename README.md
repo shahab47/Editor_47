@@ -147,7 +147,7 @@ git push origin main
 | [`atiye/reels/`](atiye/reels/) | ✅ **فعال (فاز ۱)** | زیرنویس فارسی استاندارد `.srt` ریلز اینستاگرام آتیه آنلاین (تک‌خطی، تقطیع معنایی، کنترل خودکار؛ آمادهٔ توسعه به رندر ویدیو در فاز ۲) |
 | [`sepanj/podcast/`](sepanj/podcast/) | ✅ **فعال و کامل (`v3.0`)** | ادیت فوق‌سریع، غیرمخرب و ۰-دریفتِ پادکست چندلاینهٔ سپنج با **SoundCraft** |
 | [`sepanj/video/`](sepanj/video/) | ✅ **فعال و کامل (`v1.0`)** | ساخت خودکار ویدیوی «سپنج تصویری» (`1080p @ 30fps, 1 Mbps`) از `.psd` + صدا با **Remotion** |
-| [`development/`](development/) | ✅ **فعال (ساختار پچ‌ها)** | نگهداری **فقط فایل‌های پچ (`.patch`)**، آدرس ریپوهای اصلی (`upstream.json`) و طرز کار کامل هر پچ برای شخصی‌سازی برنامه‌های متن‌باز روی هر سیستم (کلون سورس اصلی فقط در `upstream_local/` ایگنورشده) |
+| [`development/`](development/) | ✅ **فعال (`SoundCraft 47 v0.21.0-47.1`)** | نگهداری پچ‌های مستقل (`.patch` + ماژول‌های `overlay/`)، آدرس ریپوهای اصلی (`upstream.json`) و سیستم بیلد قابل تکرار — شامل [`development/soundcraft/`](development/soundcraft/) با ۸ پچ و آیکون اختصاصی `47` (کلون سورس اصلی فقط در `upstream_local/` ایگنورشده) |
 | پروژه‌های آینده (مثل زیرنویس اینستاگرام) | ⏳ رزرو برای آینده | هر پروژه به‌صورت پوشهٔ مستقل در ریشه اضافه خواهد شد |
 
 **قالب استاندارد هر ماژول جدید در آینده:**
@@ -177,4 +177,9 @@ python atiye/reels/scripts/check_reels_srt.py --selftest
 # ۴. تست و نصب خودکار ابزارهای «سپنج تصویری» (Remotion، FFmpeg، پایتون و پلاگین):
 python sepanj/video/scripts/env_config.py --bootstrap
 python sepanj/video/scripts/raw_guard.py selftest
+
+# ۵. ساخت نسخهٔ شخصی‌سازی‌شدهٔ SoundCraft 47 (v0.21.0-47.1) روی هر سیستم ویندوز:
+cd development\soundcraft
+.\check-patches.cmd
+.\build.cmd
 ```

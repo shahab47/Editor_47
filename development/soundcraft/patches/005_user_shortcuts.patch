@@ -1,0 +1,163 @@
+diff --git a/crates/ui-egui/src/app.rs b/crates/ui-egui/src/app.rs
+index 0709e57..ee9f998 100644
+--- a/crates/ui-egui/src/app.rs
++++ b/crates/ui-egui/src/app.rs
+@@ -186,6 +186,7 @@ impl SoundApp {
+     pub fn logic(&mut self, ctx: &egui::Context) {
+         let _language = crate::localization::enter(self.ui.language);
+         self.ui.undo_levels = self.ui.undo_levels.clamp(1, 64);
++        self.ui.shortcut_overrides.ensure_seeded();
+         self.engine.set_history_limit(self.ui.undo_levels);
+         // A saved state (a hand-edited `ui.json`) can hold more than the menu keeps: keep the newest
+         // (the list is newest first) and have the host save the corrected list.
+diff --git a/crates/ui-egui/src/framework.rs b/crates/ui-egui/src/framework.rs
+index 52c38ee..a7762b6 100644
+--- a/crates/ui-egui/src/framework.rs
++++ b/crates/ui-egui/src/framework.rs
+@@ -110,7 +110,8 @@ impl SoundApp {
+         let mode = if crate::theme::is_light() { craft_theme::Mode::Light } else { craft_theme::Mode::Dark };
+         // SoundCraft zooms with Cmd/Ctrl+scroll itself, so a smooth Ctrl+wheel stays a wheel event.
+         let root = RootEnv::new().mode(mode).scale(Scale::new(self.extra.applied_scale())).ctrl_wheel_pinch(false);
+-        let mut commands = CommandInput::new().overrides(command_overrides());
++        let overrides = crate::custom_keymap::palette_overrides(&self.ui.shortcut_overrides, &command_overrides(), mac);
++        let mut commands = CommandInput::new().overrides(overrides);
+         if let Some(catalog) = crate::palette::catalog(mac) {
+             commands = commands.catalog(catalog);
+         }
+diff --git a/crates/ui-egui/src/lib.rs b/crates/ui-egui/src/lib.rs
+index 804858c..c42aed3 100644
+--- a/crates/ui-egui/src/lib.rs
++++ b/crates/ui-egui/src/lib.rs
+@@ -16,6 +16,7 @@ pub const UPDATE_APP: craft_update::app::App = craft_update::app::App {
+ pub mod aaf_import;
+ #[cfg(not(target_arch = "wasm32"))]
+ pub mod agents;
++pub mod custom_keymap;
+ pub mod appearance;
+ pub mod bounce;
+ pub mod channel_titles;
+@@ -194,6 +195,8 @@ pub struct UiState {
+     pub ui_scale: f32,
+     /// MIDI input ports switched off in Setup, by name (all others are used).
+     pub midi_inputs_off: Vec<String>,
++    #[serde(default = "custom_keymap::ShortcutOverrides::with_defaults")]
++    pub shortcut_overrides: custom_keymap::ShortcutOverrides,
+ }
+ 
+ impl Default for UiState {
+@@ -266,6 +269,7 @@ impl Default for UiState {
+             window_maximized: false,
+             ui_scale: 1.0,
+             midi_inputs_off: Vec::new(),
++            shortcut_overrides: custom_keymap::ShortcutOverrides::with_defaults(),
+         }
+     }
+ }
+diff --git a/crates/ui-egui/src/menus.rs b/crates/ui-egui/src/menus.rs
+index 2202f27..309b6cf 100644
+--- a/crates/ui-egui/src/menus.rs
++++ b/crates/ui-egui/src/menus.rs
+@@ -407,8 +407,8 @@ fn menu_node(app: &mut SoundApp, ui: &mut egui::Ui, n: &MenuNode, extra: &[(&str
+     let (enabled, checked) = item_state(app, &n.path, id.as_deref());
+     let label = live_label(app, id.as_deref()).unwrap_or_else(|| crate::localization::text(&n.label).to_string());
+     let label = if checked { format!("✔ {label}") } else { label };
+-    let shortcut = id.as_deref().and_then(shortcut_for).unwrap_or("");
+-    let btn = egui::Button::new(label).shortcut_text(crate::shortcuts::display_shortcut(shortcut, ui.ctx().os().is_mac()));
++    let shortcut = id.as_deref().and_then(|i| crate::custom_keymap::effective_shortcut(app, i)).unwrap_or_default();
++    let btn = egui::Button::new(label).shortcut_text(crate::shortcuts::display_shortcut(&shortcut, ui.ctx().os().is_mac()));
+     let response = ui.add_enabled(enabled, btn);
+     let response =
+         if catalog::is_placeholder(&n.path) { response.on_disabled_hover_text(crate::localization::text("Not available yet.")) } else { response };
+diff --git a/crates/ui-egui/src/panels/windows.rs b/crates/ui-egui/src/panels/windows.rs
+index 6bbab63..6b4dffa 100644
+--- a/crates/ui-egui/src/panels/windows.rs
++++ b/crates/ui-egui/src/panels/windows.rs
+@@ -949,25 +949,7 @@ pub fn io_setup(app: &mut SoundApp, ctx: &egui::Context) {
+ 
+ /// Setup › Keyboard Shortcuts.
+ pub fn shortcuts_window(app: &mut SoundApp, ctx: &egui::Context) {
+-    let mut open = app.ui.show_shortcuts;
+-    let mac = ctx.os().is_mac();
+-    win(ctx, &mut open, "Keyboard Shortcuts", vec2(520.0, 480.0), |ui| {
+-        egui::ScrollArea::vertical().show(ui, |ui| {
+-            egui::Grid::new("sc").num_columns(3).striped(true).show(ui, |ui| {
+-                let engine = soundcraft_engine::command_specs().iter().map(|c| (c.shortcut, c.label, c.menu.join(" › ")));
+-                let windows = crate::menus::UI_COMMANDS.iter().map(|c| (c.3, c.1, c.2.replace(" > ", " › ")));
+-                for (shortcut, label, menu) in engine.chain(windows) {
+-                    let Some(shortcut) = shortcut else { continue };
+-                    ui.label(egui::RichText::new(crate::shortcuts::display_shortcut(shortcut, mac)).font(mono(11.0)));
+-                    ui.label(crate::localization::text(label));
+-                    let menu = menu.split(" › ").map(crate::localization::text).collect::<Vec<_>>().join(" › ");
+-                    ui.label(egui::RichText::new(menu).small());
+-                    ui.end_row();
+-                }
+-            });
+-        });
+-    });
+-    app.ui.show_shortcuts = open;
++    crate::custom_keymap::shortcuts_window(app, ctx);
+ }
+ 
+ /// Clip Effects: per-clip EQ, dynamics and gain (stored as `clip_fx.<clip>.*` values).
+diff --git a/crates/ui-egui/src/shortcuts.rs b/crates/ui-egui/src/shortcuts.rs
+index af675a0..236a6ab 100644
+--- a/crates/ui-egui/src/shortcuts.rs
++++ b/crates/ui-egui/src/shortcuts.rs
+@@ -42,7 +42,7 @@ pub fn parse(s: &str) -> Option<(Modifiers, Key)> {
+ }
+ 
+ /// Whether the held modifiers `got` fire a shortcut that asks for `want`.
+-fn mods_match(want: Modifiers, got: Modifiers, mac: bool) -> bool {
++pub(crate) fn mods_match(want: Modifiers, got: Modifiers, mac: bool) -> bool {
+     // Off macOS egui reports Ctrl as both `ctrl` and `command`: Ctrl is the shortcut's Cmd, and a shortcut's
+     // Ctrl (the Mac Control key) has no key of its own there, so Ctrl+X is Cut, not Cmd+Ctrl+X.
+     let ctrl = if mac { want.ctrl == got.ctrl } else { !want.ctrl };
+@@ -61,7 +61,7 @@ const REPEATING: [&str; 3] = ["view.zoom_in", "view.zoom_out", "view.waveform_zo
+ 
+ /// Whether a dialog that holds back the shortcuts is open.
+ fn dialog_open(app: &SoundApp) -> bool {
+-    app.dialogs.open.is_some() || app.ui.show_preferences
++    app.dialogs.open.is_some() || app.ui.show_preferences || app.ui.shortcut_overrides.capturing
+ }
+ 
+ /// Whether Tab has something to do in the focused session view: the shortcuts run and `edit.tab` has a stop ahead.
+@@ -104,6 +104,9 @@ pub fn handle(app: &mut SoundApp, ctx: &egui::Context) {
+             }
+             continue;
+         }
++        if crate::custom_keymap::dispatch_override(app, key, physical, mods, mac) {
++            continue;
++        }
+         if fixed(app, key, mods, mac) {
+             continue;
+         }
+@@ -117,12 +120,18 @@ pub fn handle(app: &mut SoundApp, ctx: &egui::Context) {
+ 
+ /// Run the registry or UI command whose shortcut is this chord. Returns whether one matched.
+ fn registered(app: &mut SoundApp, key: Key, mods: Modifiers, mac: bool) -> bool {
+-    if let Some(id) = command_for(key, mods, mac) {
++    if let Some(id) = soundcraft_engine::command_specs()
++        .iter()
++        .find(|c| !app.ui.shortcut_overrides.is_overridden(c.id) && c.shortcut.and_then(parse).is_some_and(|(m, k)| k == key && mods_match(m, mods, mac)))
++        .map(|c| c.id)
++    {
+         if !crate::menus::invoke_shortcut_dialog(app, id) {
+             let _ = app.run(id, json!({}));
+         }
+         true
+-    } else if let Some(c) = crate::menus::UI_COMMANDS.iter().find(|c| c.3.and_then(parse).is_some_and(|(m, k)| k == key && mods_match(m, mods, mac)))
++    } else if let Some(c) = crate::menus::UI_COMMANDS
++        .iter()
++        .find(|c| !app.ui.shortcut_overrides.is_overridden(c.0) && c.3.and_then(parse).is_some_and(|(m, k)| k == key && mods_match(m, mods, mac)))
+     {
+         let _ = app.run(c.0, json!({}));
+         true
+@@ -136,7 +145,7 @@ fn registered(app: &mut SoundApp, key: Key, mods: Modifiers, mac: bool) -> bool
+ /// "Shift+/" never matched a real press, only a scripted one built from the shortcut string. The key's
+ /// position (`physical_key`, named after the US layout) gives the key back. Only punctuation: a letter
+ /// or digit position must not stand in for a symbol another layout types there.
+-fn shifted_symbol_base(key: Key, physical: Option<Key>, mods: Modifiers) -> Option<Key> {
++pub(crate) fn shifted_symbol_base(key: Key, physical: Option<Key>, mods: Modifiers) -> Option<Key> {
+     let shifted = matches!(key, Key::Questionmark | Key::Pipe | Key::OpenCurlyBracket | Key::CloseCurlyBracket | Key::Colon | Key::Plus);
+     physical.filter(|p| {
+         mods.shift

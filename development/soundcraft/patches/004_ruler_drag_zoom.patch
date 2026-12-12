@@ -1,0 +1,26 @@
+diff --git a/crates/ui-egui/src/edit_window/rulers.rs b/crates/ui-egui/src/edit_window/rulers.rs
+index d5a7372..c6648d3 100644
+--- a/crates/ui-egui/src/edit_window/rulers.rs
++++ b/crates/ui-egui/src/edit_window/rulers.rs
+@@ -299,7 +299,8 @@ pub(super) fn draw_rulers(app: &mut SoundApp, ui: &mut Ui, area: Rect, tl: Rect,
+                     timebase_ruler(&painter, &s, &RulerRow { tl, row, view, bottom: i + 1 == rulers.len() }, f, s.frame_rate);
+                     // Clicking a timebase ruler locates.
+                     let resp = ui.interact(row, ui.scope_id().with(("ruler", id.as_str())), Sense::click_and_drag());
+-                    if (resp.clicked() || resp.dragged())
++                    if !crate::custom_ruler_zoom::handle_drag(app, ui, &resp, tl)
++                        && (resp.clicked() || resp.dragged())
+                         && let Some(p) = resp.interact_pointer_pos()
+                     {
+                         let at = sample_at(&s, tl, p.x).max(0);
+diff --git a/crates/ui-egui/src/lib.rs b/crates/ui-egui/src/lib.rs
+index 804858c..b7ca4c7 100644
+--- a/crates/ui-egui/src/lib.rs
++++ b/crates/ui-egui/src/lib.rs
+@@ -40,6 +40,7 @@ pub mod shortcuts;
+ pub mod theme;
+ pub mod toolbar;
+ pub mod updates_ui;
++pub mod custom_ruler_zoom;
+ pub mod video_track;
+ pub mod waveform;
+ pub mod widgets;

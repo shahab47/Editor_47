@@ -18,12 +18,14 @@ development/
 │   ├── upstream.json
 │   └── patches/.gitkeep
 │
-└── <app-name>/                       # مثلاً: development/soundcraft/ یا هر برنامهٔ اپن‌سورس دیگر
+└── soundcraft/                       # [فعال ✅ — SoundCraft 47 v0.21.0-47.1] ۸ پچ شخصی‌سازی + آیکون ۴۷ + بیلد یک‌دستوری
     ├── README.md                     # [Git ✅] آدرس ریپو اصلی، نسخهٔ پایه، توضیح دقیق هر پچ، نحوهٔ اعمال و بیلد
     ├── upstream.json                 # [Git ✅] مشخصات ساختاریافته (ماشین‌خوان برای هوش مصنوعی)
-    ├── patches/                      # [Git ✅] فقط فایل‌های پچ شماره‌گذاری‌شده (`001_...patch`, `002_...patch`)
-    │   ├── 001_feature_a.patch
-    │   └── 002_fix_b.patch
+    ├── config.json                   # [Git ✅] نسخهٔ پین‌شده و تنظیمات بیلد خودکار
+    ├── CHANGELOG.md                  # [Git ✅] تاریخچهٔ نسخه‌های SoundCraft 47 (`<upstream>-47.<rev>`)
+    ├── patches/                      # [Git ✅] فایل‌های پچ شماره‌گذاری‌شده (`001_...patch` تا `008_...patch`)
+    ├── overlay/                      # [Git ✅] ماژول‌های جدید و آیکون‌های SoundCraft 47
+    ├── scripts/                      # [Git ✅] اسکریپت‌های پورتابل پچ، آیکون و مانیفست ویندوز
     └── upstream_local/               # [Git ❌ ایگنور توسط **/*_local/] کلون محلی سورس اصلی برای اعمال پچ و بیلد!
 ```
 

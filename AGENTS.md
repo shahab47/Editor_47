@@ -11,7 +11,7 @@
 - **آتیه آنلاین — ریلز اینستاگرام (`atiye/reels/`):** پیش از تولید یا بررسی زیرنویس ریلز، فایل [atiye/reels/SKILL.md](atiye/reels/SKILL.md) و [atiye/reels/README.md](atiye/reels/README.md) را کامل بخوانید. ابزار کنترل: `python atiye/reels/scripts/check_reels_srt.py`.
 - **سپنج — پادکست صوتی (`sepanj/podcast/`):** مرجع واحد در [sepanj/podcast/SKILL.md](sepanj/podcast/SKILL.md) و [sepanj/podcast/README.md](sepanj/podcast/README.md).
 - **سپنج — ویدیو («سپنج تصویری» / `sepanj/video/`):** تولید خودکار ویدیوی `1080p @ 30fps, 1 Mbps` از روی `.psd` و صدا با Remotion. مرجع واحد در [sepanj/video/SKILL.md](sepanj/video/SKILL.md) و [sepanj/video/README.md](sepanj/video/README.md).
-- **بخش پچ‌های متن‌باز (`development/`):** مرجع در [development/README.md](development/README.md).
+- **بخش پچ‌های متن‌باز (`development/`):** مرجع در [development/README.md](development/README.md)؛ پروژهٔ فعال: **SoundCraft 47** (`v0.21.0-47.1`) در [development/soundcraft/README.md](development/soundcraft/README.md) و [development/soundcraft/upstream.json](development/soundcraft/upstream.json).
 
 ## ۳. خط قرمزهای همگانی
 1. **حفاظت از فایل‌های خام:** هرگز فایل‌های خام ورودی (صوت، ویدیو، `.psd` یا `.srt` پیش‌نویس) را حذف، جابه‌جا یا بازنویسی نکنید؛ از `shared/scripts/raw_guard.py` استفاده کنید.

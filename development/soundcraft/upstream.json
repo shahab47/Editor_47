@@ -1,0 +1,167 @@
+{
+  "schema_version": "1.0",
+  "app_name": "soundcraft",
+  "edition_name": "SoundCraft 47",
+  "soundcraft47_version": "0.21.0-47.1",
+  "versioning_scheme": "<upstream_semver>-47.<patch_revision> (Git tag: soundcraft-v<upstream_semver>-47.<patch_revision>)",
+  "upstream_repo": "https://github.com/storytold/soundcraft.git",
+  "upstream_branch": "main",
+  "tested_base_tag": "v0.21.0",
+  "tested_base_commit": "b85d3a5325e4c412386b519c5ad357b980a56598",
+  "local_clone_dir": "upstream_local",
+  "local_build_dir": "build_local",
+  "local_cargo_target_dir": "cargo_target_local",
+  "overlay_dir": "overlay",
+  "overlay_files": [
+    "crates/engine/src/cmd/custom_workflow.rs",
+    "crates/ui-egui/src/custom_export.rs",
+    "crates/ui-egui/src/custom_keymap.rs",
+    "crates/ui-egui/src/custom_ruler_zoom.rs",
+    "crates/ui-egui/src/custom_shortcuts.rs",
+    "crates/ui-egui/src/custom_windows.rs",
+    "crates/ui-egui/src/edit_window/custom_rulers.rs",
+    "crates/ui-egui/src/edit_window/custom_snap.rs",
+    "assets/app-icon/icon.svg",
+    "assets/app-icon/soundcraft.ico",
+    "assets/app-icon/soundcraft-1024.png",
+    "assets/app-icon/soundcraft-macos-512.png",
+    "assets/app-icon/hicolor/128x128/apps/ai.storyteller.soundcraft.png",
+    "assets/app-icon/hicolor/256x256/apps/ai.storyteller.soundcraft.png"
+  ],
+  "patches": [
+    {
+      "file": "patches/001_clipboard_shortcuts.patch",
+      "purpose": "Fix Windows Ctrl+X/C/V clipboard dispatch (#1408), cut full span between selected clips, and clear stale selected_clips.",
+      "target_files": [
+        "crates/ui-egui/src/lib.rs",
+        "crates/ui-egui/src/app.rs",
+        "crates/ui-egui/src/shortcuts.rs"
+      ],
+      "overlay_files": [
+        "crates/ui-egui/src/custom_shortcuts.rs"
+      ],
+      "verify_hint": "cargo test -p soundcraft-ui-egui --lib custom_shortcuts"
+    },
+    {
+      "file": "patches/002_custom_workflow_commands.patch",
+      "purpose": "Add Select From Event to End/Start (respecting active Edit Groups), single-track atomic Remove Gaps, and persistent Export Range (Set/Clear, ruler band, Bounce Mix & Stems integration).",
+      "target_files": [
+        "crates/engine/src/cmd.rs",
+        "crates/engine/src/cmd/file.rs",
+        "crates/model/src/session.rs",
+        "crates/ui-egui/src/lib.rs",
+        "crates/ui-egui/src/app.rs",
+        "crates/ui-egui/src/menus.rs",
+        "crates/ui-egui/src/bounce.rs",
+        "crates/ui-egui/src/edit_window/rulers.rs"
+      ],
+      "overlay_files": [
+        "crates/engine/src/cmd/custom_workflow.rs",
+        "crates/ui-egui/src/custom_export.rs"
+      ],
+      "verify_hint": "cargo test -p soundcraft-engine --lib custom_workflow && cargo test -p soundcraft-ui-egui --lib custom_export"
+    },
+    {
+      "file": "patches/003_multimonitor_windows.patch",
+      "purpose": "Multi-monitor native OS Mix window with persisted geometry, bidirectional Ctrl+= focus toggle, native floating dock panels, and detachable native OS Transport/Big Counter/Video/Video Universe/Plugin windows.",
+      "target_files": [
+        "crates/ui-egui/src/lib.rs",
+        "crates/ui-egui/src/app.rs",
+        "crates/ui-egui/src/menus.rs",
+        "crates/ui-egui/src/panels/windows.rs",
+        "crates/ui-egui/src/panels/extra_windows.rs",
+        "crates/ui-egui/src/panels/video_window.rs",
+        "crates/ui-egui/src/plugin_windows.rs",
+        "crates/ui-egui/src/docking.rs"
+      ],
+      "overlay_files": [
+        "crates/ui-egui/src/custom_windows.rs"
+      ],
+      "verify_hint": "cargo test -p soundcraft-ui-egui --lib custom_windows"
+    },
+    {
+      "file": "patches/004_ruler_drag_zoom.patch",
+      "purpose": "Studio One-style unified 2D time-pinned timeline zoom (vertical drag) and natural hand-grab pan (horizontal drag) on timebase rulers with distinct hover/pan/zoom Windows cursors.",
+      "target_files": [
+        "crates/ui-egui/src/lib.rs",
+        "crates/ui-egui/src/edit_window/rulers.rs"
+      ],
+      "overlay_files": [
+        "crates/ui-egui/src/custom_ruler_zoom.rs"
+      ],
+      "verify_hint": "cargo test -p soundcraft-ui-egui --lib custom_ruler_zoom"
+    },
+    {
+      "file": "patches/005_user_shortcuts.patch",
+      "purpose": "Non-hardcoded user shortcut overrides layer persisted in ui.json (shortcut_overrides) with live click-to-rebind editor in Setup > Keyboard Shortcuts, seeding personal default bindings (A, Shift+A, Shift+G, P, Ctrl+M, Ctrl+Shift+M, Ctrl+Shift+=) without touching upstream defaults.",
+      "target_files": [
+        "crates/ui-egui/src/lib.rs",
+        "crates/ui-egui/src/app.rs",
+        "crates/ui-egui/src/shortcuts.rs",
+        "crates/ui-egui/src/menus.rs",
+        "crates/ui-egui/src/panels/windows.rs",
+        "crates/ui-egui/src/dialogs/shortcuts.rs"
+      ],
+      "overlay_files": [
+        "crates/ui-egui/src/custom_keymap.rs"
+      ],
+      "verify_hint": "cargo test -p soundcraft-ui-egui --lib custom_keymap"
+    },
+    {
+      "file": "patches/006_ruler_selector.patch",
+      "purpose": "Pro Tools-style Ruler View Selector dropdown button and right-click checklist on the ruler header with All/Minimal presets and Alt+Click hide.",
+      "target_files": [
+        "crates/ui-egui/src/edit_window/rulers.rs"
+      ],
+      "overlay_files": [
+        "crates/ui-egui/src/edit_window/custom_rulers.rs"
+      ],
+      "verify_hint": "cargo test -p soundcraft-ui-egui --lib custom_rulers"
+    },
+    {
+      "file": "patches/007_magnetic_clip_snap.patch",
+      "purpose": "Studio One/Premiere-style soft magnetic clip & trim snapping in SLIP mode (8 px screen radius, start+end+grabbed edges, cross-track with same-track tie-break, cyan guide line, Alt bypass, Options > Magnetic Clip Snap toggle).",
+      "target_files": [
+        "crates/ui-egui/src/lib.rs",
+        "crates/ui-egui/src/edit_window.rs",
+        "crates/ui-egui/src/edit_window/drag.rs",
+        "crates/ui-egui/src/edit_window/overlay.rs",
+        "crates/ui-egui/src/menus.rs"
+      ],
+      "overlay_files": [
+        "crates/ui-egui/src/edit_window/custom_snap.rs"
+      ],
+      "verify_hint": "cargo test -p soundcraft-ui-egui --lib custom_snap"
+    },
+    {
+      "file": "patches/008_branding_47.patch",
+      "purpose": "Brand application window titles, menu/About labels, Windows PE metadata, and version string as SoundCraft 47 (0.21.0-47.1) paired with the 47 icon overlay.",
+      "target_files": [
+        "crates/ui-egui/src/os_window.rs",
+        "crates/ui-egui/src/panels/about.rs",
+        "crates/ui-egui/src/menus.rs",
+        "crates/ui-egui/src/preferences.rs",
+        "apps/soundcraft/build.rs",
+        "apps/soundcraft/src/native_menu.rs"
+      ],
+      "overlay_files": [
+        "assets/app-icon/icon.svg",
+        "assets/app-icon/soundcraft.ico",
+        "assets/app-icon/soundcraft-1024.png",
+        "assets/app-icon/soundcraft-macos-512.png",
+        "assets/app-icon/hicolor/128x128/apps/ai.storyteller.soundcraft.png",
+        "assets/app-icon/hicolor/256x256/apps/ai.storyteller.soundcraft.png"
+      ],
+      "verify_hint": "cargo test -p soundcraft-ui-egui --lib custom_branding_47"
+    }
+  ],
+  "build_commands": [
+    ".\\check-patches.cmd",
+    ".\\build.cmd"
+  ],
+  "verify_commands": [
+    ".\\check-patches.cmd -Offline",
+    "cargo test -p soundcraft-engine --lib custom_workflow",
+    "cargo test -p soundcraft-ui-egui --lib"
+  ]
+}
