@@ -10,6 +10,7 @@
 ## ۲. ماژول‌های فعال و مرجع هر پروژه
 - **آتیه آنلاین — ریلز اینستاگرام (`atiye/reels/`):** پیش از تولید یا بررسی زیرنویس ریلز، فایل [atiye/reels/SKILL.md](atiye/reels/SKILL.md) و [atiye/reels/README.md](atiye/reels/README.md) را کامل بخوانید. ابزار کنترل: `python atiye/reels/scripts/check_reels_srt.py`.
 - **سپنج — پادکست صوتی (`sepanj/podcast/`):** مرجع واحد در [sepanj/podcast/SKILL.md](sepanj/podcast/SKILL.md) و [sepanj/podcast/README.md](sepanj/podcast/README.md).
+- **سپنج — ویدیو («سپنج تصویری» / `sepanj/video/`):** تولید خودکار ویدیوی `1080p @ 30fps, 1 Mbps` از روی `.psd` و صدا با Remotion. مرجع واحد در [sepanj/video/SKILL.md](sepanj/video/SKILL.md) و [sepanj/video/README.md](sepanj/video/README.md).
 - **بخش پچ‌های متن‌باز (`development/`):** مرجع در [development/README.md](development/README.md).
 
 ## ۳. خط قرمزهای همگانی

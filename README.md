@@ -45,7 +45,14 @@ Editor_47/
 │   │   ├── assets/                    # [Git ✅] فایل‌های صوتی کوچک و دائمی (< 15 MB)
 │   │   ├── scripts/                   # [Git ✅] اسکریپت‌های پورتابل + filler_profiles.json
 │   │   └── episodes/                  # [Git ❌ ایگنور] فایل‌های خام هر اپیزود (مثلاً sepanj 7/)
-│   └── video/                         # [رزرو برای توسعهٔ آینده] ادیت ویدیوی سپنج
+│   └── video/                         # [فعال] ساخت خودکار ویدیوی «سپنج تصویری» با Remotion (1080p 1Mbps)
+│       ├── README.md                  # [Git ✅] نصب خودکار ابزارها + پلاگین Remotion روی سیستم جدید
+│       ├── SKILL.md                   # [Git ✅] مرجع واحد «سپنج تصویری» + حفاظت فایل خام
+│       ├── docs/                      # [Git ✅] معماری بصری + لاگ تجربیات (`docs/logs/`)
+│       ├── assets/                    # [Git ✅] دارایی‌های دائمی مشترک تمپلیت + پلاگین Remotion
+│       ├── studio/                    # [Git ✅] پروژهٔ واحد Remotion (مشترک برای همهٔ اپیزودها)
+│       ├── scripts/                   # [Git ✅] `env_config.py`، `raw_guard.py`، `prepare_sepanj.py`، `render_sepanj.py`
+│       └── episodes/                  # [Git ❌ ایگنور] فایل‌های خام PSD/MP3 و خروجی هر اپیزود
 │
 ├── development/                       # [فعال] توسعه و پچ‌های شخصی‌سازی برنامه‌های متن‌باز (فقط .patch!)
 │   ├── README.md                      # [Git ✅] قوانین نگهداری، اعمال و بازآفرینی پچ‌ها برای هر هوش مصنوعی
@@ -139,8 +146,8 @@ git push origin main
 | [`shared/`](shared/) | ✅ **فعال** | بخش عمومی مشترک همهٔ پروژه‌ها (`env_config.py`، `raw_guard.py`، `srt_validator.py`) + `AGENTS.md` |
 | [`atiye/reels/`](atiye/reels/) | ✅ **فعال (فاز ۱)** | زیرنویس فارسی استاندارد `.srt` ریلز اینستاگرام آتیه آنلاین (تک‌خطی، تقطیع معنایی، کنترل خودکار؛ آمادهٔ توسعه به رندر ویدیو در فاز ۲) |
 | [`sepanj/podcast/`](sepanj/podcast/) | ✅ **فعال و کامل (`v3.0`)** | ادیت فوق‌سریع، غیرمخرب و ۰-دریفتِ پادکست چندلاینهٔ سپنج با **SoundCraft** |
+| [`sepanj/video/`](sepanj/video/) | ✅ **فعال و کامل (`v1.0`)** | ساخت خودکار ویدیوی «سپنج تصویری» (`1080p @ 30fps, 1 Mbps`) از `.psd` + صدا با **Remotion** |
 | [`development/`](development/) | ✅ **فعال (ساختار پچ‌ها)** | نگهداری **فقط فایل‌های پچ (`.patch`)**، آدرس ریپوهای اصلی (`upstream.json`) و طرز کار کامل هر پچ برای شخصی‌سازی برنامه‌های متن‌باز روی هر سیستم (کلون سورس اصلی فقط در `upstream_local/` ایگنورشده) |
-| `sepanj/video/` | ⏳ رزرو برای آینده | جریان کاری ادیت ویدیوی سپنج (در آینده با همین ساختار اضافه می‌شود) |
 | پروژه‌های آینده (مثل زیرنویس اینستاگرام) | ⏳ رزرو برای آینده | هر پروژه به‌صورت پوشهٔ مستقل در ریشه اضافه خواهد شد |
 
 **قالب استاندارد هر ماژول جدید در آینده:**
@@ -166,4 +173,8 @@ python sepanj/podcast/scripts/env_config.py
 python shared/scripts/env_config.py --require ffmpeg,ffprobe
 python shared/scripts/raw_guard.py selftest
 python atiye/reels/scripts/check_reels_srt.py --selftest
+
+# ۴. تست و نصب خودکار ابزارهای «سپنج تصویری» (Remotion، FFmpeg، پایتون و پلاگین):
+python sepanj/video/scripts/env_config.py --bootstrap
+python sepanj/video/scripts/raw_guard.py selftest
 ```
