@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.tmp
+
+# Heavy Media & DAW Project Files (keep raw episodes outside git!)
+*.wav
+*.mp3
+*.m4a
+*.aac
+*.flac
+*.ogg
+*.mp4
+*.mov
+*.mkv
+*.scraft
+*.prproj
+Backups/
+scratch/
+tx_chunks*/
+filler_review*/
+norm_assets/
+lossless_fallback/
+features_8k_*.json
+init_report*.json
