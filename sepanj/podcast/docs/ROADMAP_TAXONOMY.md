@@ -49,7 +49,7 @@ flowchart TD
 | `A1` | **ساختار استاندارد و پورتابل‌سازی محیط** | ۳ لاین مونو گوینده + تک‌لاین `Music` + تک‌لاین `Guests` + `Master`؛ کشف خودکار `soundcraft-cli` و `ffmpeg` روی هر سیستم بدون مسیر ثابت؛ ایمپورت بومی `WAV/MP3/M4A` | ✅ `env_config.py` + `apply_edits.py v3.0` | `SOUNDCRAFT_CLI`, `FFMPEG_BIN`, `sample_rate=44100` |
 | `A2` | **کش اشتراکی تحلیل صوتی** | ساخت موازی `8kHz` + کش مشترک `features_8k_f20.json` برای استفادهٔ همزمان در `C`، `D` و `E` | ✅ `ep_init.py` + `scan_fillers.py` | `analysis_sr=8000`, `frame_ms=20` |
 | `A3` | **موتور ترنسکرایب ترکیبی با تگ `[تپق]`** | میکس موازی ۶ تردی `16kbps` (`3.4 MB` هر ۳۰ دقیقه) برای Scriptivox + خواندن مستقیم بخش انتهایی با برچسب عینی `[تپق: ...]` | ✅ `ep_init.py` + قانون فاز ۲ | `tx_bitrate=16k`, `chunk_min=29.75`, `verbatim_stutter_tags=true` |
-| `A4` | **موتور تایم‌کد دوطرفه و لاگ** | مپ لحظه‌ای `raw <-> live` (`0.10s`) روی اجتماع ۳ لاین + `--reverse 38:45:155` + بکاپ خودکار + `PROCESS_LOG.md` | ✅ `sync_timecodes.py` | `union_host_mapping=true`, `auto_backup=true` |
+| `A4` | **موتور تایم‌کد دوطرفه، لاگ گیت و ایزوله‌سازی فایل خام** | مپ لحظه‌ای `raw <-> live` (`0.10s`) + `--reverse` + بکاپ خودکار + ثبت لاگ متنی در `docs/logs/sepanj_XX_log.md` (در گیت!) و جداسازی فایل‌های خام در `episodes/` یا `*_local/` (ایگنور در `.gitignore`) و فایل‌های دائمی کوچک در `assets/` (`!**/assets/**`) | ✅ `sync_timecodes.py` + `.gitignore` | `union_host_mapping=true`, `auto_backup=true` |
 
 ---
 

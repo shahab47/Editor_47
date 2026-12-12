@@ -1,18 +1,35 @@
-# Python
+# =====================================================================
+# Editor_47 — Universal .gitignore (Zero Heavy Uploads + Safe Assets)
+# =====================================================================
+
+# 1. Python & OS Temporary Files
 __pycache__/
 *.py[cod]
 *$py.class
 .venv/
 venv/
-
-# OS & Editor
 .DS_Store
 Thumbs.db
 desktop.ini
 *.swp
 *.tmp
 
-# Heavy Media & DAW Project Files (keep raw episodes outside git!)
+# 2. DOUBLE-LOCK Working / Episode Folders (NEVER uploaded to GitHub!)
+#    - Standard working container inside any module:  <module>/episodes/<name>/
+#    - Universal suffix usable ANYWHERE in the repo:  <anything>_local/  or  <anything>.local/
+**/episodes/
+**/*_local/
+**/*.local/
+**/Backups/
+**/scratch/
+**/tx_chunks*/
+**/filler_review*/
+**/norm_assets/
+**/lossless_fallback/
+features_8k_*.json
+init_report*.json
+
+# 3. Heavy Media & DAW Project Files (ignored EVERYWHERE by default...)
 *.wav
 *.mp3
 *.m4a
@@ -22,13 +39,12 @@ desktop.ini
 *.mp4
 *.mov
 *.mkv
+*.avi
 *.scraft
 *.prproj
-Backups/
-scratch/
-tx_chunks*/
-filler_review*/
-norm_assets/
-lossless_fallback/
-features_8k_*.json
-init_report*.json
+*.aep
+
+# 4. ...EXCEPT Permanent Small Reusable Brand Assets inside `assets/`!
+#    Keep individual files in `assets/` small (< 15 MB) — e.g., recurring intros, stingers, logos.
+!**/assets/
+!**/assets/**
