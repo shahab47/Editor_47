@@ -4,6 +4,10 @@
 
 یک پکیج کامل، یک‌پارچه و پورتابل (قابل استفاده توسط **هر هوش مصنوعی** مثل Antigravity، Claude Code، Codex، Cursor یا Gemini CLI روی **هر کامپیوتر جدید**) برای تبدیل فایل فتوشاپ لایه‌باز (`.psd`) و صدای نهایی پادکست‌های **سپنج** به ویدیوی استاندارد **«سپنج تصویری / سپنج یوتیوبی»** با خروجی یکسان و بدون خطا.
 
+<p align="center">
+  <img src="docs/preview_sepanj_video.jpg" width="720" alt="Sepanj Video Template Preview" />
+</p>
+
 ---
 
 ## ۱. نقشهٔ تک‌مرجعی فایل‌ها (Single Source of Truth)

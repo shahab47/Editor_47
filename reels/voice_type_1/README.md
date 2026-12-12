@@ -4,6 +4,10 @@
 
 قالب پورتابل، مستقل و آمادهٔ اجرا برای تولید ریلزهای اینستاگرامی صوت‌محور روی پوستر گرافیکی در ابعاد عمودی `1080 × 1920 @ 30fps` با **Remotion + FFmpeg**.
 
+<p align="center">
+  <img src="docs/preview_type_1.jpg" width="320" alt="Reels for Voices Type 1 Preview" />
+</p>
+
 ---
 
 ## ۱. ساختار این ماژول (مستقل و خودبسنده)
