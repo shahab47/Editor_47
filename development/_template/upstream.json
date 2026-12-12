@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.0",
+  "app_name": "<app-name>",
+  "upstream_repo": "https://github.com/<owner>/<repo>.git",
+  "upstream_branch": "main",
+  "tested_base_tag": "<vX.Y.Z>",
+  "tested_base_commit": "<full-or-short-sha>",
+  "local_clone_dir": "upstream_local",
+  "patches": [
+    {
+      "file": "patches/001_example.patch",
+      "purpose": "Concise explanation of what this patch adds or fixes",
+      "target_files": ["path/to/file.ext"],
+      "verify_hint": "Exact command or behavior proving the patch works"
+    }
+  ],
+  "build_commands": [],
+  "verify_commands": []
+}
