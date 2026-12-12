@@ -61,6 +61,7 @@ from datetime import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from env_config import CLI, FFMPEG
+import raw_guard
 
 SR = 44100
 TARGET_LUFS = {"guest": -16.0, "music": -17.5}
@@ -105,6 +106,7 @@ def ensure_importable_source(src, fallback_dir, name):
     os.makedirs(fallback_dir, exist_ok=True)
     safe = "".join(c if c.isalnum() or c in "_-" else "_" for c in name).strip("_")
     dst = os.path.join(fallback_dir, f"{safe}_lossless.wav")
+    raw_guard.assert_not_raw_output(dst, input_paths=[src])
     if not os.path.exists(dst):
         subprocess.run([FFMPEG, "-y", "-v", "error", "-i", src, "-ar", str(SR), "-ac", "2", "-c:a", "pcm_s24le", dst], check=True)
     return dst, probe_audio_info(dst)

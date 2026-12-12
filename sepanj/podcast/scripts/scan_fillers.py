@@ -20,6 +20,7 @@ from datetime import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from env_config import FFMPEG
+import raw_guard
 
 DEFAULT_PROFILES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "filler_profiles.json")
 SR = 44100
@@ -447,7 +448,7 @@ def build_numbered_review_mp3s_parallel(candidates, mix_mp3, out_dir, batch_size
             "-c:a", "libmp3lame", "-b:a", "48k", out_mp3
         ], check=True)
         for p in segs_wav:
-            os.remove(p)
+            raw_guard.safe_remove(p, out_dir)
         batch_files.append(out_mp3)
     return batch_files
 

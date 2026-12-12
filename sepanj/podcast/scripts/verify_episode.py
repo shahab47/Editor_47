@@ -28,6 +28,7 @@ import wave
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from env_config import FFMPEG
+import raw_guard
 
 SR = 44100
 SR8 = 8000
@@ -478,10 +479,15 @@ def main():
         phase_res = check_phase_and_sub20_sync(hosts_meta, drift_fixes)
         dt_phase = time.perf_counter() - t3
 
+    # Gate 3: Continuous raw-file integrity verification (checks existence, exact size, SHA-256, and Read-Only lock!)
+    raw_mp = init_rep.get("raw_manifest") or raw_guard.manifest_path_for(os.path.dirname(os.path.abspath(args.init_report)))
+    raw_res = raw_guard.verify_raw_manifest(manifest_path=raw_mp)
+
     overall_ok = (
         clip_res["ok"]
         and (wave_res["ok"] if wave_res is not None else True)
         and (phase_res["ok"] if phase_res is not None else True)
+        and raw_res["ok"]
     )
     total_s = time.perf_counter() - t0
 
@@ -516,6 +522,11 @@ def main():
         for w in phase_res["warnings"]:
             print(f"  WARN: {w}")
 
+    if raw_res["checked"] > 0:
+        print(f"RAW INTEGRITY: {'OK' if raw_res['ok'] else 'FAIL'} | protected_files={raw_res['checked']} | errors={len(raw_res['errors'])}")
+        for re_err in raw_res["errors"]:
+            print(f"  RAW ERR: {re_err}")
+
     print(f"VERIFY_EPISODE {'PASS' if overall_ok else 'FAIL'} in {total_s:.2f}s")
 
     if args.json_out:
@@ -525,6 +536,7 @@ def main():
             "clip_sync": {k: v for k, v in clip_res.items() if k != "clips_by_host"},
             "wave_sync": wave_res,
             "phase_audit": phase_res,
+            "raw_integrity": raw_res,
         }
         with open(args.json_out, "w", encoding="utf-8") as f:
             json.dump(out_obj, f, ensure_ascii=False, indent=2)

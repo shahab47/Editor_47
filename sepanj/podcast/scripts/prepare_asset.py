@@ -23,6 +23,7 @@ import wave
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from env_config import FFMPEG
+import raw_guard
 
 TARGETS = {
     "guest": {"I": -16.0, "LRA": 7.0, "TP": -1.5, "pre_af": "highpass=f=80"},
@@ -67,6 +68,7 @@ def measure_loudness(path, cfg=None, pre_af=None):
 
 def normalize_asset(src, dst, role="guest", exact_frames=None, channels=2):
     t0 = time.perf_counter()
+    raw_guard.assert_not_raw_output(dst, input_paths=[src])
     cfg = TARGETS[role]
     pre_af = cfg["pre_af"]
 
@@ -108,7 +110,7 @@ def normalize_asset(src, dst, role="guest", exact_frames=None, channels=2):
     res = subprocess.run(cmd, capture_output=True, text=True)
     if res.returncode != 0:
         if os.path.exists(tmp_dst):
-            os.remove(tmp_dst)
+            raw_guard.safe_remove(tmp_dst, os.path.dirname(os.path.abspath(tmp_dst)))
         raise RuntimeError(f"ffmpeg normalize failed for {src}: {res.stderr}")
 
     os.replace(tmp_dst, dst)

@@ -19,6 +19,7 @@ from datetime import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from env_config import CLI, FFMPEG
+import raw_guard
 
 SR = 44100
 
@@ -206,7 +207,7 @@ def main():
         apply_mixer_state(args.scraft, host_settings, t_music, t_guests, t_master, args.scratch)
         m1 = bounce_window(args.scraft, args.dialogue_start, args.dialogue_start + args.dialogue_dur, bwav, args.scratch)
     if os.path.exists(bwav):
-        os.remove(bwav)
+        raw_guard.safe_remove(bwav, args.scratch)
     print(f"LEVEL_PROJECT v2.1 DONE in {time.perf_counter()-t0:.2f}s | Rendered Dialogue: LUFS={m1['lufs']:.2f}, TP={m1['true_peak']:.2f} dBTP, RMS={m1['rms_db']:.2f} dB")
 
 

@@ -28,6 +28,7 @@ from datetime import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from env_config import CLI, FFMPEG
+import raw_guard
 
 SR = 44100
 SR8 = 8000
@@ -397,6 +398,10 @@ def main():
 
     hosts, ref = detect_hosts_and_sources(args.scraft)
 
+    # Gate 1: Lock ALL raw episode media files Read-Only & record immutable SHA-256 manifest BEFORE any processing!
+    ep_dir = os.path.dirname(os.path.abspath(args.scraft))
+    guard_info = raw_guard.lock_and_record(ep_dir, args.scratch, extra_files=[h["wav_path"] for h in hosts])
+
     # 1. Parallel 8kHz conversion + 00:00..01:30 greeting slice
     t1 = time.perf_counter()
     with ThreadPoolExecutor(max_workers=len(hosts)) as ex:
@@ -539,6 +544,8 @@ def main():
 
     report = {
         "scraft": args.scraft,
+        "raw_manifest": guard_info["manifest"],
+        "raw_protected_count": guard_info["total_protected"],
         "reference_host": ref["name"],
         "duration_s": round(total_s, 2),
         "hosts": hosts,
