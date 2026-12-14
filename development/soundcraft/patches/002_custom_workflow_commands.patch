@@ -91,15 +91,23 @@ index 804858c..bc2fccd 100644
  pub mod localization;
  pub mod menus;
 diff --git a/crates/ui-egui/src/menus.rs b/crates/ui-egui/src/menus.rs
-index 2202f27..6646a37 100644
+index 2202f27..44f9a53 100644
 --- a/crates/ui-egui/src/menus.rs
 +++ b/crates/ui-egui/src/menus.rs
-@@ -269,6 +269,30 @@ pub fn tree() -> Vec<MenuNode> {
+@@ -269,6 +269,38 @@ pub fn tree() -> Vec<MenuNode> {
          let leaf = |label: &str| MenuNode { label: label.into(), path: format!("Edit > Room Tone > {label}"), children: Vec::new() };
          let children = vec![leaf("Set Room Tone"), leaf("Fill Gaps with Room Tone"), leaf("Clear Room Tone")];
          edit.children.insert(at, MenuNode { label: "Room Tone".into(), path: "Edit > Room Tone".into(), children });
 +        let gap_at = edit.children.iter().position(|n| n.path == "Edit > Space Clips…").map_or(edit.children.len(), |i| i + 1);
-+        edit.children.insert(gap_at, MenuNode { label: "Remove Gaps".into(), path: "Edit > Remove Gaps".into(), children: Vec::new() });
++        let gap_leaf = |label: &str| MenuNode { label: label.into(), path: format!("Edit > Remove Gaps > {label}"), children: Vec::new() };
++        edit.children.insert(
++            gap_at,
++            MenuNode {
++                label: "Remove Gaps".into(),
++                path: "Edit > Remove Gaps".into(),
++                children: vec![gap_leaf("Single Track"), gap_leaf("Multi-Track (Keep Sync)")],
++            },
++        );
 +        if let Some(sel) = edit.children.iter_mut().find(|n| n.path == "Edit > Selection") {
 +            sel.children.push(MenuNode {
 +                label: "Select From Event to End".into(),
@@ -125,3 +133,16 @@ index 2202f27..6646a37 100644
      }
      // Not in the incumbent catalog, but the only UI path to an empty MIDI clip (#282).
      // It creates a clip rather than acting on the selected ones, so it leads the Clip menu.
+@@ -422,7 +454,11 @@ fn menu_node(app: &mut SoundApp, ui: &mut egui::Ui, n: &MenuNode, extra: &[(&str
+ 
+ /// Resolve the command behind a menu leaf, including UI dialog overrides.
+ pub fn command_for_path(path: &str, extra: &[(&str, &str)]) -> Option<String> {
+-    catalog::implemented_by(path, extra).or_else(|| MENU_WINDOWS.iter().find(|(p, _)| *p == path).map(|(_, w)| w.to_string()))
++    match path {
++        "Edit > Remove Gaps > Single Track" => Some("edit.remove_gaps".to_string()),
++        "Edit > Remove Gaps > Multi-Track (Keep Sync)" => Some("edit.remove_gaps_multitrack".to_string()),
++        _ => catalog::implemented_by(path, extra).or_else(|| MENU_WINDOWS.iter().find(|(p, _)| *p == path).map(|(_, w)| w.to_string())),
++    }
+ }
+ 
+ /// Enabled and checked state shared by all menu presentations.

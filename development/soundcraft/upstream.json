@@ -2,10 +2,10 @@
   "schema_version": "1.1",
   "app_name": "soundcraft",
   "edition_name": "SoundCraft 47",
-  "soundcraft47_version": "0.21.0-47.5",
+  "soundcraft47_version": "0.21.0-47.6",
   "versioning_scheme": "<upstream_semver>-47.<patch_revision> (Git tag: soundcraft-v<upstream_semver>-47.<patch_revision>; binary: SoundCraft 47 v<upstream_semver>-47.<patch_revision>.exe)",
   "binary_policy": {
-    "location": "development/soundcraft/SoundCraft 47 v0.21.0-47.5.exe",
+    "location": "development/soundcraft/SoundCraft 47 v0.21.0-47.6.exe",
     "exact_name_pattern": "<edition_name> v<soundcraft47_version>.exe",
     "single_latest_only": true,
     "delete_older_on_upgrade": true,
@@ -26,6 +26,7 @@
     "crates/engine/src/cmd/custom_clip_gain.rs",
     "crates/engine/src/cmd/custom_workflow.rs",
     "crates/ui-egui/src/custom_clip_gain.rs",
+    "crates/ui-egui/src/custom_counters.rs",
     "crates/ui-egui/src/custom_export.rs",
     "crates/ui-egui/src/custom_keymap.rs",
     "crates/ui-egui/src/custom_plugin_editor.rs",
@@ -62,7 +63,7 @@
     },
     {
       "file": "patches/002_custom_workflow_commands.patch",
-      "purpose": "Add Select From Event to End/Start (respecting active Edit Groups), single-track atomic Remove Gaps, and persistent Export Range (Set/Clear, ruler band, Bounce Mix & Stems integration).",
+      "purpose": "Add Select From Event to End/Start (respecting active Edit Groups), Edit > Remove Gaps submenu (Single Track with 2+ unlocked clips enable guard; Multi-Track (Keep Sync) collapsing shared inter-clip gaps across selected/grouped tracks while preserving sync offsets & automation), and persistent Export Range (Set/Clear, ruler band, Bounce Mix & Stems integration).",
       "target_files": [
         "crates/engine/src/cmd.rs",
         "crates/engine/src/cmd/file.rs",
@@ -111,7 +112,7 @@
     },
     {
       "file": "patches/005_user_shortcuts.patch",
-      "purpose": "Non-hardcoded user shortcut overrides layer persisted in ui.json (shortcut_overrides) with live click-to-rebind editor in Setup > Keyboard Shortcuts, seeding personal default bindings (A, Shift+A, Shift+G, P, Ctrl+M, Ctrl+Shift+M, Ctrl+Shift+=, ] and [ for Premiere-style clip gain nudge) without touching upstream defaults.",
+      "purpose": "Non-hardcoded user shortcut overrides layer persisted in ui.json (shortcut_overrides) with live click-to-rebind editor in Setup > Keyboard Shortcuts, seeding personal default bindings (A, Shift+A, Shift+G, Alt+Shift+G, P, Ctrl+M, Ctrl+Shift+M, Ctrl+Shift+=, ] and [ for Premiere-style clip gain nudge) without touching upstream defaults.",
       "target_files": [
         "crates/ui-egui/src/lib.rs",
         "crates/ui-egui/src/app.rs",
@@ -153,7 +154,7 @@
     },
     {
       "file": "patches/008_branding_47.patch",
-      "purpose": "Brand application window titles, menu/About labels, Windows PE metadata, and version string as SoundCraft 47 (0.21.0-47.5) paired with the 47 icon overlay.",
+      "purpose": "Brand application window titles, menu/About labels, Windows PE metadata, and version string as SoundCraft 47 (0.21.0-47.6) paired with the 47 icon overlay.",
       "target_files": [
         "crates/ui-egui/src/os_window.rs",
         "crates/ui-egui/src/panels/about.rs",
@@ -246,7 +247,7 @@
     },
     {
       "file": "patches/014_waveform_zoom_handle.patch",
-      "purpose": "Turn the toolbar Waveform Zoom button into a draggable handle: click-and-drag vertically sets `view.waveform_zoom` (up = in, down = out); holding Ctrl/Cmd gives fine slow adjustment; a plain click keeps the existing 2× zoom-in step. Hover shows the Zoom in / Zoom out shortcuts and the fine-modifier hint concisely in English.",
+      "purpose": "Turn the toolbar Waveform Zoom button into a Clip-Gain-style vertical fader handle: clicking toggles a floating logarithmic fader popup (0.25x..=64.0x, unity tick at 1.0x, drag/wheel/Alt-click reset), while immediate vertical drag on the button paints the same fader handle overlay live with Ctrl/Cmd fine precision.",
       "target_files": [
         "crates/ui-egui/src/lib.rs",
         "crates/ui-egui/src/toolbar.rs"
@@ -258,21 +259,38 @@
     },
     {
       "file": "patches/015_shuttle_controls.patch",
-      "purpose": "Premiere-style J/K/L shuttle transport controls: L forward shuttle (1×→2×→4×→8× on quick taps), J reverse shuttle (−1×→−2×→−4×→−8×), K stop + reset to 1×; holding K while tapping L/J gives slow motion. Tap count decays after a 1-second window.",
+      "purpose": "Premiere-style J/K/L shuttle transport controls & crackle-free reverse audio: L forward shuttle (1x->1.25x->1.5x->1.75x->2x->3x->4x->8x), J reverse shuttle (-1x->-1.25x->...-8x), K stop + reset to 1x, holding K + J/L = +-0.5x slow motion. Reverse playback uses mix.render_reverse (bypassing stateful insert/PDC delays), reversed disk prefetch priority, direction-flip flush, and 1st-order block-boundary slope interpolation.",
       "target_files": [
         "crates/engine/src/lib.rs",
         "crates/engine/src/cmd/transport.rs",
+        "crates/mix/src/lib.rs",
+        "crates/mix/src/stream.rs",
+        "crates/mix/src/stream_wasm.rs",
+        "crates/mix/src/strip.rs",
+        "crates/playback/src/lib.rs",
+        "crates/playback/src/callback.rs",
+        "crates/playback/src/tests.rs",
         "crates/ui-egui/src/lib.rs",
         "crates/ui-egui/src/app.rs",
         "crates/ui-egui/src/app/playback.rs",
-        "crates/ui-egui/src/shortcuts.rs",
-        "crates/playback/src/lib.rs",
-        "crates/playback/src/callback.rs"
+        "crates/ui-egui/src/shortcuts.rs"
       ],
       "overlay_files": [
         "crates/ui-egui/src/custom_shuttle.rs"
       ],
-      "verify_hint": "cargo test -p soundcraft-ui-egui --lib custom_shuttle && cargo test -p soundcraft-playback --lib"
+      "verify_hint": "cargo test -p soundcraft-ui-egui --lib custom_shuttle && cargo test -p soundcraft-mix --lib && cargo test -p soundcraft-playback --lib"
+    },
+    {
+      "file": "patches/016_editable_counters.patch",
+      "purpose": "Double-click editable Main, Start, End, Length, and Sub transport counters in the top toolbar with inline format-aware parsing (Enter commits, Escape cancels) while preserving the small dropdown format-selector arrows and right-click menus.",
+      "target_files": [
+        "crates/ui-egui/src/lib.rs",
+        "crates/ui-egui/src/toolbar.rs"
+      ],
+      "overlay_files": [
+        "crates/ui-egui/src/custom_counters.rs"
+      ],
+      "verify_hint": "cargo test -p soundcraft-ui-egui --lib custom_counters"
     }
   ],
   "build_commands": [

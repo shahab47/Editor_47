@@ -1,6 +1,6 @@
 # پچ‌ها و راهنمای کامل **SoundCraft 47** (`development/soundcraft/`)
 
-نسخهٔ شخصی‌سازی‌شدهٔ **SoundCraft** برای ادیت فوق‌سریع پادکست و صدا در **Editor_47**، شامل **۱۵ پچ مستقل**، **آیکون اختصاصی `47`**، **سیستم بیلد یک‌دستوری روی هر کامپیوتر ویندوز** و **نگهداری مستقیم آخرین فایل اجرایی (`SoundCraft 47 v0.21.0-47.5.exe`) در همین پوشه**.
+نسخهٔ شخصی‌سازی‌شدهٔ **SoundCraft** برای ادیت فوق‌سریع پادکست و صدا در **Editor_47**، شامل **۱۶ پچ مستقل**، **آیکون اختصاصی `47`**، **سیستم بیلد یک‌دستوری روی هر کامپیوتر ویندوز** و **نگهداری مستقیم آخرین فایل اجرایی (`SoundCraft 47 v0.21.0-47.6.exe`) در همین پوشه**.
 
 ---
 
@@ -15,18 +15,18 @@
    cd Editor_47
    git config core.hooksPath .githooks
    ```
-2. وارد پوشهٔ **`development\soundcraft\`** شوید و فایل **`SoundCraft 47 v0.21.0-47.5.exe`** را مستقیم **دابل‌کلیک** کنید!
+2. وارد پوشهٔ **`development\soundcraft\`** شوید و فایل **`SoundCraft 47 v0.21.0-47.6.exe`** را مستقیم **دابل‌کلیک** کنید!
 3. هر زمان در آینده نسخهٔ جدیدتری منتشر شود، فقط یک **`git pull`** بزنید تا فایل نسخهٔ قدیمی‌تر خودکار حذف و نسخهٔ جدیدتر در همین پوشه جایگزین شود.
 
-### روش ۲ — دانلود مستقیم تکی بدون کلون مخزن (`SoundCraft 47 v0.21.0-47.5`)
+### روش ۲ — دانلود مستقیم تکی بدون کلون مخزن (`SoundCraft 47 v0.21.0-47.6`)
 - **فایل اجرایی مستقیم از همین پوشه:**
-  [SoundCraft 47 v0.21.0-47.5.exe](https://github.com/shahab47/Editor_47/raw/main/development/soundcraft/SoundCraft%2047%20v0.21.0-47.5.exe)
+  [SoundCraft 47 v0.21.0-47.6.exe](https://github.com/shahab47/Editor_47/raw/main/development/soundcraft/SoundCraft%2047%20v0.21.0-47.6.exe)
 - **صفحهٔ ریلیز (شامل نسخهٔ فشرده `~25 MB` ZIP و `SHA256SUMS.txt`):**
-  [SoundCraft 47 v0.21.0-47.5](https://github.com/shahab47/Editor_47/releases/tag/soundcraft-v0.21.0-47.5) | [همهٔ ریلیزها](https://github.com/shahab47/Editor_47/releases)
+  [SoundCraft 47 v0.21.0-47.6](https://github.com/shahab47/Editor_47/releases/tag/soundcraft-v0.21.0-47.6) | [همهٔ ریلیزها](https://github.com/shahab47/Editor_47/releases)
 
 ### نکات اجرا
 - اگر ویندوز برای بار اول پنجرهٔ آبی `Windows protected your PC` (SmartScreen) را نشان داد، روی **`More info`** و سپس **`Run anyway`** کلیک کنید.
-- برنامه با تایتل **`SoundCraft 47`** و آیکون **`47`** باز می‌شود و تمام ۱۵ شخصی‌سازی و شورتکات‌ها (بخش ۲ و ۳ همین راهنما) از همان لحظهٔ اول فعال هستند.
+- برنامه با تایتل **`SoundCraft 47`** و آیکون **`47`** باز می‌شود و تمام ۱۶ شخصی‌سازی و شورتکات‌ها (بخش ۲ و ۳ همین راهنما) از همان لحظهٔ اول فعال هستند.
 - تنظیمات و پروژه‌های شما در همان پوشهٔ استاندارد `%APPDATA%\SoundCraft\` ذخیره می‌شوند؛ هیچ پروژه یا تنظیم قبلی از دست نمی‌رود.
 
 > **قانون الزامی یک‌نسخهٔ نهایی در پوشهٔ برنامه (Single-Latest-Binary):**
@@ -40,9 +40,9 @@
 
 - **نام نرم‌افزار پایه:** `SoundCraft` (`https://github.com/storytold/soundcraft.git`)
 - **نام نسخهٔ شخصی‌سازی‌شده (`edition_name`):** `SoundCraft 47`
-- **فایل اجرایی رسمی فعلی:** **`SoundCraft 47 v0.21.0-47.5.exe`**
+- **فایل اجرایی رسمی فعلی:** **`SoundCraft 47 v0.21.0-47.6.exe`**
 - **نسخهٔ پایهٔ رسمی تست‌شده:** `v0.21.0` (`main` @ `b85d3a5325e4c412386b519c5ad357b980a56598`)
-- **نسخهٔ فعلی SoundCraft 47:** **`0.21.0-47.5`** (تگ گیت: **`soundcraft-v0.21.0-47.5`**)
+- **نسخهٔ فعلی SoundCraft 47:** **`0.21.0-47.6`** (تگ گیت: **`soundcraft-v0.21.0-47.6`**)
 - **پوشه‌های کاری محلی (ایگنور خودکار در گیت):**
   - `upstream_local/` — کش سورس رسمی SoundCraft و ۵ وابستگی پین‌شدهٔ گیت‌هاب
   - `build_local/` — محیط تمیز اعمال پچ و کامپایل
@@ -67,7 +67,8 @@
 | `Edit › Cut` / `Copy` / `Paste` | `Ctrl+X` / `Ctrl+C` / `Ctrl+V` | کات کامل بازهٔ بین اولین تا آخرین کلیپ انتخاب‌شده روی ویندوز |
 | `Select From Event to End` | `A` | انتخاب از کلیپ فعلی تا انتهای تایم‌لاین (در صورت عضویت در Edit Group فعال فقط همان گروه، وگرنه کل تایم‌لاین) |
 | `Select From Event to Start` | `Shift+A` | انتخاب از کلیپ فعلی تا ابتدای تایم‌لاین (با احترام به Edit Group فعال) |
-| `Remove Gaps` | `Shift+G` | حذف تمام فضاهای خالی بین کلیپ‌های انتخاب‌شده روی یک ترک در یک مرحله Undo |
+| `Edit › Remove Gaps › Single Track` | `Shift+G` | حذف فضاهای خالی بین ≥۲ کلیپ انتخاب‌شده روی ۱ ترک در یک گام Undo (در منو فقط با ≥۲ کلیپ فعال است) |
+| `Edit › Remove Gaps › Multi-Track (Keep Sync)` | `Alt+Shift+G` | حذف گپ‌های خالی مشترک بین ترک‌ها/گروه‌های انتخاب‌شده با حفظ ۱۰۰٪ سینک و اختلاف زمانی بین ترک‌ها |
 | `Set Export Range from Selection` | `P` | ثبت محدودهٔ خروجی ماندگار (نوار سبز خط‌کش، ذخیره در `.scraft`) از روی کلیپ‌های انتخاب‌شده |
 | `Bounce Mix` (اکسپورت) | `Ctrl+M` | باز کردن خروجی میکس با اعمال خودکار Export Range |
 | `Mute Clips` | `Ctrl+Shift+M` | جابه‌جایی اصولی تداخل `Ctrl+M` بدون هاردکد |
@@ -75,8 +76,9 @@
 | `Nudge Clip Gain Down` (کاهش صدای کلیپ) | `[` | سبک Premiere Pro (غیرهاردکد، قابل تغییر در `Keyboard Shortcuts...`) |
 | `Window › Mix in Separate Window` | `Ctrl+Shift+=` | باز/بستن پنجرهٔ مستقل سیستم‌عاملی Mix برای مانیتور دوم |
 | `Toggle Mix / Edit` | `Ctrl+=` | در حالت چندمانیتوره، جابه‌جایی فوکوس دوطرفه بین پنجرهٔ Edit و Mix |
-| شاتل ترانسپورت جلو / معکوس / توقف | `L` / `J` / `K` | سبک Premiere Pro: شاتل جلو (`1×` تا `8×`)، پخش واقعی معکوس به عقب (`-1×` تا `-8×`)، توقف (`K`) و حرکت آهسته (`K + J/L`) — فعال حتی در `Commands Focus` |
-| زوم نمایشی موج صدا (نوارابزار) | کشیدن عمودی دکمه **Waveform Zoom** | بالا = زوم این، پایین = زوم اوت (`0.25..=64.0`)، نگه‌داشتن `Ctrl/Cmd` برای تغییر دقیق و آهسته، کلیک ساده = `2×` |
+| شاتل ترانسپورت جلو / معکوس / توقف | `L` / `J` / `K` | سبک Premiere Pro: شاتل جلو (`1× → 1.25× → 1.5× → 1.75× → 2× → 3× → 4× → 8×`)، پخش شفاف معکوس به عقب (`-1× → -1.25× → ... → -8×`) بدون خش‌خش، توقف (`K`) و حرکت آهسته (`K + J/L` = `±0.5×`) — فعال حتی در `Commands Focus` |
+| زوم نمایشی موج صدا (نوارابزار) | کلیک یا درگ عمودی **Waveform Zoom** | کلیک = باز شدن فیدر عمودی شناور هم‌شکل **Clip Gain Info** (`0.25×..=64×`، ریست با `Alt+Click`/دابل‌کلیک)؛ درگ مستقیم عمودی = تنظیم زنده با نمایش همان فیدر و دقت `Ctrl/Cmd` |
+| ویرایش دستی زمان و بازه‌ها (نوارابزار) | `Double-Click` روی **Main / Start / End / Length / Sub** | تایپ مستقیم زمان/طول (`Enter` ثبت، `Escape` لغو) با حفظ عملکرد عادی فلش‌های کوچک `▼` منوی فرمت |
 | `Options › Magnetic Clip Snap` | *(قابل تنظیم در Keyboard Shortcuts)* | روشن/خاموش کردن اسنپ مغناطیسی نرم در حالت `SLIP` (بای‌پس لحظه‌ای با نگه داشتن `Alt`) |
 | جابه‌جایی / تعویض / کپی پلاگین در میکسر | `Drag` / `Alt + Drag` | درگ اسلات پلاگین (A–J) برای جابه‌جایی یا Swap روی همان ترک یا ترک دیگر؛ `Alt+Drag` برای کپی کامل همراه با پارامتر و وضعیت زنده |
 
@@ -84,7 +86,7 @@
 
 ## ۳. فهرست کامل پچ‌ها، نحوهٔ کارکرد و منطق فنی (مرجع Rebase)
 
-تمام ۱۵ پچ به‌صورت **کاملاً مستقل (Zero Overlap)** ساخته شده‌اند و منطق اصلی هر ویژگی در ماژول اختصاصی خودش داخل `overlay/` قرار دارد تا در آپدیت‌های آیندهٔ SoundCraft کمترین احتمال تعارض (Conflict) وجود داشته باشد.
+تمام ۱۶ پچ به‌صورت **کاملاً مستقل (Zero Overlap)** ساخته شده‌اند و منطق اصلی هر ویژگی در ماژول اختصاصی خودش داخل `overlay/` قرار دارد تا در آپدیت‌های آیندهٔ SoundCraft کمترین احتمال تعارض (Conflict) وجود داشته باشد.
 
 ### `patches/001_clipboard_shortcuts.patch`
 - **ماژول Overlay:** `overlay/crates/ui-egui/src/custom_shortcuts.rs`
@@ -94,7 +96,7 @@
 
 ### `patches/002_custom_workflow_commands.patch`
 - **ماژول‌های Overlay:** `overlay/crates/engine/src/cmd/custom_workflow.rs` و `overlay/crates/ui-egui/src/custom_export.rs`
-- **مسئله و رفتار:** افزودن فرمان‌های `edit.select_from_event_to_end`، `edit.select_from_event_to_start` (با تشخیص Edit Group فعال)، `edit.remove_gaps` (تک‌ترکه با یک گام Undo)، و `Export Range` ماندگار در فایل `.scraft` (`edit.set_export_range` / `edit.clear_export_range`) با نوار سبز روی خط‌کش، نمایش در دیالوگ Bounce + دکمهٔ `Clear` و احترام خودکار در `Bounce Mix` و `Bounce Stems`.
+- **مسئله و رفتار:** افزودن فرمان‌های `edit.select_from_event_to_end`، `edit.select_from_event_to_start` (با تشخیص Edit Group فعال)، زیرمنوی **`Edit › Remove Gaps`** شامل `Single Track` (`edit.remove_gaps`، فعال فقط با ≥۲ کلیپ قفل‌نشده روی ۱ ترک) و **`Multi-Track (Keep Sync)`** (`edit.remove_gaps_multitrack`، فعال فقط با ≥۲ ترک/گروه فعال و حذف گپ‌های مشترک با حفظ دقیق اختلاف سینک بین ترک‌ها)، و `Export Range` ماندگار در فایل `.scraft` (`edit.set_export_range` / `edit.clear_export_range`) با نوار سبز روی خط‌کش، نمایش در دیالوگ Bounce + دکمهٔ `Clear` و احترام خودکار در `Bounce Mix` و `Bounce Stems`.
 - **فایل‌های تغییریافته:** `crates/engine/src/cmd.rs`، `cmd/file.rs`، `crates/model/src/session.rs`، `crates/ui-egui/src/lib.rs`، `app.rs`، `menus.rs`، `bounce.rs`، `edit_window/rulers.rs`.
 - **تست تایید:** `cargo test -p soundcraft-engine --lib custom_workflow` و `cargo test -p soundcraft-ui-egui --lib custom_export`
 
@@ -166,15 +168,21 @@
 
 ### `patches/014_waveform_zoom_handle.patch`
 - **ماژول Overlay:** `overlay/crates/ui-egui/src/custom_waveform_zoom_handle.rs`
-- **مسئله و رفتار:** دکمهٔ نوارابزار **Waveform Zoom** را به یک دستگیرهٔ کششی تبدیل می‌کند: فشار و کشیدن عمودی به بالا/پایین مقیاس نمایشی موج صدا (`view.waveform_zoom`) را در محدودهٔ `0.25..=64.0` تنظیم می‌کند (بالا = زوم این، پایین = زوم اوت)؛ نگه داشتن `Ctrl`/`Cmd` تغییر آهسته و دقیق می‌دهد؛ کلیک ساده بدون درگ همان حالت قبلی زوم `2×` را اجرا می‌کند. هنگام Hover روی دکمه، راهنمای کوتاه انگلیسی شامل شورتکات‌های Zoom in / Zoom out و نکتهٔ نگه‌داشتن `Ctrl` برای تنظیم دقیق نمایش داده می‌شود.
+- **مسئله و رفتار:** کلیک روی دکمهٔ نوارابزار **Waveform Zoom** یک فیدر عمودی شناور هم‌شکل **Clip Gain Info** باز می‌کند (پس‌زمینهٔ تیره، شیار مرکزی، خط مبنای `1.0×` و کلاهک `22×9` با قرائت زندهٔ ضریب بزرگنمایی از `0.25×` تا `64.0×`، تغییر با درگ یا اسکرول، دقت `Ctrl/Cmd`، ریست `1.0×` با `Alt+Click` یا دابل‌کلیک). کشیدن عمودی مستقیم روی خود آیکون نیز همان فیدر را زنده نمایش داده و همزمان بزرگنمایی را تنظیم می‌کند. هنگام Hover روی دکمه، راهنمای کوتاه انگلیسی شامل شورتکات‌های Zoom in / Zoom out و نکتهٔ نگه‌داشتن `Ctrl` نمایش داده می‌شود.
 - **فایل‌های تغییریافته:** `crates/ui-egui/src/lib.rs`، `crates/ui-egui/src/toolbar.rs`.
 - **تست تایید:** `cargo test -p soundcraft-ui-egui --lib custom_waveform_zoom_handle`
 
 ### `patches/015_shuttle_controls.patch`
 - **ماژول Overlay:** `overlay/crates/ui-egui/src/custom_shuttle.rs`
-- **مسئله و رفتار:** کنترل‌های شاتل ترانسپورت J/K/L به سبک Premiere Pro: کلید **L** پخش به جلو با شاتل (`1×` → `2×` → `4×` → `8×` با ضربات سریع متوالی)، کلید **J** پخش واقعی معکوس به عقب (`-1×` → `-2×` → `-4×` → `-8×` با بازتولید معکوس بافر صدا در `soundcraft-playback`)، کلید **K** توقف پخش، بازگشت نرخ به `1×` و پاک‌سازی شمارندهٔ شاتل؛ نگه داشتن `K` همزمان با ضربهٔ `L` یا `J` پخش آهسته (Slow Motion `±0.5×`) را فعال می‌کند. شمارندهٔ ضربات پس از ۱ ثانیه بازنشانی می‌شود، کلید `L` در حالت `Commands Focus` آزاد شده تا شاتل بدون تداخل کار کند، و نرخ پخش از طریق فرمان `transport.set_rate` در محدودهٔ `-8.0..=8.0` کنترل می‌گردد.
-- **فایل‌های تغییریافته:** `crates/engine/src/lib.rs`، `crates/engine/src/cmd/transport.rs`، `crates/ui-egui/src/lib.rs`، `crates/ui-egui/src/app.rs`، `crates/ui-egui/src/app/playback.rs`، `crates/ui-egui/src/shortcuts.rs`، `crates/playback/src/lib.rs`، `crates/playback/src/callback.rs`.
-- **تست تایید:** `cargo test -p soundcraft-ui-egui --lib custom_shuttle && cargo test -p soundcraft-playback --lib`
+- **مسئله و رفتار:** کنترل‌های شاتل ترانسپورت J/K/L به سبک Premiere Pro با صدای کاملاً شفاف: کلید **L** شاتل جلو (`1×` → `1.25×` → `1.5×` → `1.75×` → `2×` → `3×` → `4×` → `8×` و انتقال فوری به `1.25×` در صورت پخش عادی با `Space`)، کلید **J** شاتل معکوس (`-1×` → `-1.25×` → ... → `-8×`)، کلید **K** توقف پخش و بازگشت به `1×`؛ نگه داشتن `K` همراه با `L` یا `J` پخش آهسته (`±0.5×`) را فعال می‌کند. بدون ریست ۱ ثانیه‌ای حین پخش، و با مسیر اختصاصی `MixEngine::render_reverse` (حفظ Gain/Fade/Pan/Mute/Solo/Aux بدون اعوجاج فیلترهای stateful و PDC)، اولویت معکوس پیش‌خوانی دیسک در `StreamedAudio` و extrapolation شیب خطی لبهٔ بلوک‌ها در `soundcraft-playback` برای حذف خش‌خش و کلیک‌های سرعت کسری.
+- **فایل‌های تغییریافته:** `crates/engine/src/lib.rs`، `crates/engine/src/cmd/transport.rs`، `crates/mix/src/lib.rs`، `crates/mix/src/stream.rs`، `crates/mix/src/stream_wasm.rs`، `crates/mix/src/strip.rs`، `crates/playback/src/lib.rs`، `crates/playback/src/callback.rs`، `crates/playback/src/tests.rs`، `crates/ui-egui/src/lib.rs`، `crates/ui-egui/src/app.rs`، `crates/ui-egui/src/app/playback.rs`، `crates/ui-egui/src/shortcuts.rs`.
+- **تست تایید:** `cargo test -p soundcraft-ui-egui --lib custom_shuttle && cargo test -p soundcraft-mix --lib && cargo test -p soundcraft-playback --lib`
+
+### `patches/016_editable_counters.patch`
+- **ماژول Overlay:** `overlay/crates/ui-egui/src/custom_counters.rs`
+- **مسئله و رفتار:** امکان **دابل‌کلیک** روی اعداد زمان در کادر شمارنده‌های نوارابزار (**Main Counter**، **Start**، **End**، **Length** و **Sub Counter**) برای باز شدن ویرایشگر خطی و وارد کردن دستی زمان یا طول (`Enter` ثبت، `Escape` لغو)؛ فلش‌های کوچک تغییر فرمت (`▼`) کنار Main/Sub و منوی راست‌کلیک دست‌نخورده و مثل قبل عمل می‌کنند.
+- **فایل‌های تغییریافته:** `crates/ui-egui/src/lib.rs`، `crates/ui-egui/src/toolbar.rs`.
+- **تست تایید:** `cargo test -p soundcraft-ui-egui --lib custom_counters`
 
 ---
 
@@ -194,13 +202,13 @@ cd Editor_47
 git config core.hooksPath .githooks
 cd development\soundcraft
 
-# ۲. تست خشک سازگاری هر ۱۵ پچ با کامیت پین‌شده در config.json (سریع، بدون کامپایل):
+# ۲. تست خشک سازگاری هر ۱۶ پچ با کامیت پین‌شده در config.json (سریع، بدون کامپایل):
 .\check-patches.cmd
 
-# ۳. بیلد کامل (دانلود سورس و deps، اعمال ۱۵ پچ، اجرای تست‌های سفارشی، کامپایل Release، تزریق مانیفست و آیکون ۴۷، جایگزینی دقیق آخرین نسخه):
+# ۳. بیلد کامل (دانلود سورس و deps، اعمال ۱۶ پچ، اجرای تست‌های سفارشی، کامپایل Release، تزریق مانیفست و آیکون ۴۷، جایگزینی دقیق آخرین نسخه):
 .\build.cmd
 ```
-خروجی نهایی آمادهٔ اجرا با نام دقیق **`SoundCraft 47 v0.21.0-47.5.exe`** مستقیماً در همین پوشه ساخته شده و هر نسخهٔ قدیمی‌تر خودکار حذف می‌شود.
+خروجی نهایی آمادهٔ اجرا با نام دقیق **`SoundCraft 47 v0.21.0-47.6.exe`** مستقیماً در همین پوشه ساخته شده و هر نسخهٔ قدیمی‌تر خودکار حذف می‌شود.
 
 ### سوییچ‌ها و دستورهای کاربردی هنگام توسعه و آپدیت
 ```powershell
@@ -263,6 +271,7 @@ git push origin main --tags
 ---
 
 ## ۶. تاریخچهٔ نسخه‌ها
+- **`2026-12-14` (`0.21.0-47.6`):** افزودن زیرمنوی **`Edit › Remove Gaps`** (`Single Track [Shift+G]` با شرط ≥۲ کلیپ + **`Multi-Track (Keep Sync) [Alt+Shift+G]`** با حفظ سینک بین ترک‌ها/گروه‌ها)، ارتقای `014` (پاپ‌آپ فیدر عمودی **Waveform Zoom** هم‌شکل Clip Gain Info روی کلیک + درگ زنده)، بازنویسی و اصلاح کامل `015` (رفع خش‌خش صدای معکوس و کلیک سرعت کسری با `MixEngine::render_reverse` + پیش‌خوانی معکوس + منحنی پریمیری `1× → 1.25× → 1.5× → 1.75× → 2× → 3× → 4× → 8×` بدون ریست ۱ ثانیه‌ای) و افزودن پچ `016` (ویرایش دستی با دابل‌کلیک روی شمارنده‌های **Main / Start / End / Length / Sub** با حفظ فلش‌های `▼`).
 - **`2026-12-14` (`0.21.0-47.5`):** افزودن پچ‌های `014` (دستگیرهٔ کششی **Waveform Zoom** در نوارابزار با درگ عمودی و دقت `Ctrl`/`Cmd`) و `015` (کنترل‌های شاتل ترانسپورت **J / K / L** به سبک Premiere Pro شامل شتاب `1×` تا `8×`، پخش واقعی معکوس صدا `-1×..-8×` در `soundcraft-playback`، توقف با `K`، Slow Motion با `K+J/L` و کارکرد بدون تداخل حتی در `Commands Focus`).
 - **`2026-12-13` (`0.21.0-47.3`):** تنظیم شورتکات‌های پریمیری غیرهاردکد صدای کلیپ (`]` افزایش، `[` کاهش در `005`)، واقعی‌سازی و ذخیرهٔ تنظیم `Clip Gain Nudge Value` و روشن بودن پیش‌فرض `Clip Gain Info` (`012`)، و نمایش + ویرایش مستقیم `Clip Gain Line` روی تمام کلیپ‌ها از جمله `0.0 dB` در نمای عادی `waveform` (`013`).
 - **`2026-12-13` (`0.21.0-47.2`):** افزودن پچ‌های `009` (موج صدای HD فایل‌های استریم‌شدهٔ طولانی)، `010` (باز کردن مستقیم پنجرهٔ گرافیکی پلاگین‌های VST3/CLAP/AU)، `011` (Drag & Drop و `Alt+Drag` کپی پلاگین‌های میکسر)، و استقرار قانون نگهداری دقیقاً آخرین نسخه (`SoundCraft 47 v0.21.0-47.2.exe`) در پوشه با همگام‌سازی خودکار `git pull`.

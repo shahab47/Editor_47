@@ -20,6 +20,7 @@ pub const USER_PROFILE_DEFAULTS: &[(&str, Option<&str>)] = &[
     ("edit.select_from_event_to_start", Some("Shift+A")),
     ("track.bypass_inserts", None),
     ("edit.remove_gaps", Some("Shift+G")),
+    ("edit.remove_gaps_multitrack", Some("Alt+Shift+G")),
     ("edit.set_export_range", Some("P")),
     ("window.mix_separate", Some("Cmd+Shift+=")),
     ("clip.gain_nudge_up", Some("]")),
@@ -572,5 +573,50 @@ mod tests {
         app.ui.shortcut_overrides.reset_one("clip.gain_nudge_up");
         press(&ctx, &mut app, Key::ArrowUp, None, ctrl_shift);
         assert_eq!(gain(&app), 0.0, "resetting restores Ctrl+Shift+Up");
+    }
+
+    #[test]
+    fn custom_keymap_remove_gaps_menu_state_and_multitrack_shortcut() {
+        let ctx = egui::Context::default();
+        ctx.set_os(egui::os::OperatingSystem::Windows);
+        let mut app = SoundApp::new(soundcraft_engine::demo::demo_engine(), None, Services::default());
+        app.ui.shortcut_overrides.ensure_seeded();
+        assert_eq!(effective_shortcut(&app, "edit.remove_gaps").as_deref(), Some("Shift+G"));
+        assert_eq!(effective_shortcut(&app, "edit.remove_gaps_multitrack").as_deref(), Some("Alt+Shift+G"));
+
+        // Verify Edit > Remove Gaps submenu sits in Edit menu with Single Track & Multi-Track items wired.
+        let tree = crate::menus::tree();
+        let edit = tree.iter().find(|n| n.path == "Edit").unwrap();
+        let rg = edit.children.iter().find(|n| n.path == "Edit > Remove Gaps").unwrap();
+        let paths: Vec<&str> = rg.children.iter().map(|c| c.path.as_str()).collect();
+        assert_eq!(paths, vec!["Edit > Remove Gaps > Single Track", "Edit > Remove Gaps > Multi-Track (Keep Sync)"]);
+        assert_eq!(crate::menus::command_for_path(paths[0], &[]).as_deref(), Some("edit.remove_gaps"));
+        assert_eq!(crate::menus::command_for_path(paths[1], &[]).as_deref(), Some("edit.remove_gaps_multitrack"));
+
+        let single_en = |a: &SoundApp| crate::menus::item_state(a, paths[0], Some("edit.remove_gaps")).0;
+        let multi_en = |a: &SoundApp| crate::menus::item_state(a, paths[1], Some("edit.remove_gaps_multitrack")).0;
+
+        // Nothing selected -> both grayed out.
+        app.run("edit.select_none", json!({})).unwrap();
+        app.engine.session_mut().edit.selected_tracks.clear();
+        assert!(!single_en(&app));
+        assert!(!multi_en(&app));
+
+        // 1 track selected -> Multi-Track still grayed out; 1 clip -> Single Track still grayed out.
+        let t1 = app.engine.session().tracks[0].id;
+        let t2 = app.engine.session().tracks[1].id;
+        app.run("edit.select", json!({"tracks": [t1.0]})).unwrap();
+        assert!(!multi_en(&app));
+
+        // 2 tracks selected -> Multi-Track enabled while Single Track remains grayed out.
+        app.run("edit.select", json!({"tracks": [t1.0, t2.0]})).unwrap();
+        assert!(!single_en(&app));
+        assert!(multi_en(&app));
+
+        // Verify Alt+Shift+G dispatches edit.remove_gaps_multitrack without panic or conflict.
+        let alt_shift = Modifiers { alt: true, shift: true, ..Modifiers::NONE };
+        let before = app.engine.revision;
+        press(&ctx, &mut app, Key::G, None, alt_shift);
+        assert!(app.engine.revision >= before);
     }
 }

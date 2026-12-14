@@ -15,7 +15,7 @@ index 7246265..6cc1a8b 100644
          cmd!(noundo "transport.go_to_end", "Go to End", [], Some("End"), "{}", always, |e, _| { let end = e.session().content_end(); locate(e, end) }),
          cmd!(noundo "transport.rewind", "Rewind", [], None, "{seconds?: 1}", always, |e, p| {
 diff --git a/crates/engine/src/lib.rs b/crates/engine/src/lib.rs
-index f85153e..2a4a73e 100644
+index dca1cf4..4774751 100644
 --- a/crates/engine/src/lib.rs
 +++ b/crates/engine/src/lib.rs
 @@ -105,6 +105,8 @@ pub enum TransportRequest {
@@ -27,8 +27,446 @@ index f85153e..2a4a73e 100644
      Scrub(Samples),
      AllNotesOff,
  }
+diff --git a/crates/mix/src/lib.rs b/crates/mix/src/lib.rs
+index 6463ed7..4e5f103 100644
+--- a/crates/mix/src/lib.rs
++++ b/crates/mix/src/lib.rs
+@@ -93,10 +93,11 @@ pub use routing::solo_mutes;
+ use routing::{any_solo, processing_order, structure_fingerprint};
+ pub use stream::{
+     OVERVIEW_FRAMES, STREAM_BLOCK, STREAM_CACHE_BLOCKS, StreamedAudio, cue_streams, open_streamed, read_failures, read_failures_by_source,
+-    read_failures_in, read_failures_since, registry_misses, source_frames, source_span, streamed, track_read_failures, whole,
++    read_failures_in, read_failures_since, registry_misses, set_reverse_streaming, source_frames, source_span, streamed, track_read_failures, whole,
+ };
+ use strip::{
+-    Block, BusBuf, LiveInput, SlotCtx, Strip, apply_params, contain_failure, note_insert_latency, process_strip, strip_channels, strip_format,
++    Block, BusBuf, LiveInput, SlotCtx, Strip, apply_params, contain_failure, note_insert_latency, process_strip, process_strip_reverse, strip_channels,
++    strip_format,
+ };
+ #[cfg(test)]
+ use strip::{DelayLine, MAX_LATENCY};
+@@ -130,8 +131,10 @@ pub struct MixEngine {
+     pub meters: HashMap<TrackId, StripMeter>,
+     pub main_meter: StripMeter,
+     pub pan_law: PanLaw,
+-    /// Last rendered position end (to detect seeks).
++    /// Last rendered position end (to detect seeks in forward playback).
+     last_end: Samples,
++    /// Last rendered position start (to detect seeks in reverse shuttle playback).
++    last_start: Samples,
+     /// Snapshot key of the session the strips/order were synced to.
+     synced: (usize, usize, usize),
+     order: Vec<usize>,
+@@ -190,6 +193,7 @@ impl MixEngine {
+             main_meter: StripMeter::default(),
+             pan_law: PanLaw::Minus3,
+             last_end: 0,
++            last_start: 0,
+             synced: (0, 0, 0),
+             order: Vec::new(),
+             latency: 0,
+@@ -426,8 +430,18 @@ impl MixEngine {
+ 
+     /// Render `frames` (≤ max_block) samples starting at `pos` into `out` (≥ 2 channels).
+     pub fn render(&mut self, s: &Session, pos: Samples, frames: usize, out: &mut [Vec<f32>]) {
++        self.render_inner(s, pos, frames, out, false);
++    }
++
++    /// Clean reverse-shuttle render of `[pos .. pos + frames)` without stateful insert/PDC
++    /// filter or ring-buffer discontinuities across backward block hops.
++    pub fn render_reverse(&mut self, s: &Session, pos: Samples, frames: usize, out: &mut [Vec<f32>]) {
++        self.render_inner(s, pos, frames, out, true);
++    }
++
++    fn render_inner(&mut self, s: &Session, pos: Samples, frames: usize, out: &mut [Vec<f32>], reverse: bool) {
+         let frames = frames.min(self.max_block);
+-        self.begin_block(s, pos, frames);
++        self.begin_block(s, pos, frames, reverse);
+         stream::next_render_round();
+         let blk = Block { pos, frames, any_solo: any_solo(s) };
+         let order = std::mem::take(&mut self.order);
+@@ -449,19 +463,41 @@ impl MixEngine {
+         let live_in = self.live_input();
+         run_strips(&mut work, |(i, st)| {
+             if let Some(t) = s.tracks.get(*i) {
+-                process_strip(s, t, st, &busses, &live_in, blk);
++                if reverse {
++                    process_strip_reverse(s, t, st, &busses, &live_in, blk);
++                } else {
++                    process_strip(s, t, st, &busses, &live_in, blk);
++                }
+             }
+         });
+         self.busses = busses;
+-        // Delay compensation: align every strip to the slowest. Direct-to-main outputs also wait
+-        // for the slowest aux return. Aux latency has to be read before those outputs are routed,
+-        // or the first block (and a one-block bounce probe) still sees zero.
+-        self.compensate_delay(s, &mut work, blk);
++        if reverse {
++            self.track_latency = 0;
++            self.latency = 0;
++            self.aux_latency = 0;
++            self.aux_fed.clear();
++            for (i, st) in work.iter_mut() {
++                if let Some(t) = s.tracks.get(*i) {
++                    st.out_extra.len = 0;
++                    self.route_strip(t, st, pos, frames, false);
++                }
++            }
++            for (i, st) in work.drain(..) {
++                if let Some(t) = s.tracks.get(i) {
++                    self.strips.insert(t.id, st);
++                }
++            }
++        } else {
++            // Delay compensation: align every strip to the slowest. Direct-to-main outputs also wait
++            // for the slowest aux return. Aux latency has to be read before those outputs are routed,
++            // or the first block (and a one-block bounce probe) still sees zero.
++            self.compensate_delay(s, &mut work, blk);
++        }
+         self.work = work;
+-        self.render_auxes(s, &order, blk);
++        self.render_auxes(s, &order, blk, reverse);
+         self.order = order;
+-        self.render_masters(s, blk);
+-        self.write_output(s, blk, out);
++        self.render_masters(s, blk, reverse);
++        self.write_output(s, blk, out, reverse);
+     }
+ 
+     /// The live audio and MIDI input of the block.
+@@ -477,11 +513,16 @@ impl MixEngine {
+     }
+ 
+     /// Silence what a seek leaves ringing, sync to the session and clear the block's accumulators.
+-    fn begin_block(&mut self, s: &Session, pos: Samples, frames: usize) {
++    fn begin_block(&mut self, s: &Session, pos: Samples, frames: usize, reverse: bool) {
+         // While stopped (monitoring only) the position stands still: that is not a seek, and
+         // notes played live keep sounding.
+         if !self.monitor_only {
+-            if pos != self.last_end {
++            let contiguous = if reverse {
++                pos.saturating_add(frames as i64) == self.last_start
++            } else {
++                pos == self.last_end
++            };
++            if !contiguous {
+                 // Seek: silence held notes and ringing plugins. A fader moved before the jump
+                 // starts at its new level rather than ramping from the old position.
+                 for st in self.strips.values_mut() {
+@@ -495,6 +536,7 @@ impl MixEngine {
+                 }
+             }
+             self.last_end = pos.saturating_add(frames as i64);
++            self.last_start = pos;
+         }
+         self.ensure_synced(s);
+         for b in self.busses.values_mut() {
+@@ -568,7 +610,7 @@ impl MixEngine {
+         }
+         for (i, st) in work.iter_mut() {
+             if let Some(t) = s.tracks.get(*i) {
+-                self.route_strip(t, st, pos, frames);
++                self.route_strip(t, st, pos, frames, true);
+             }
+         }
+         for (i, st) in work.drain(..) {
+@@ -579,29 +621,33 @@ impl MixEngine {
+     }
+ 
+     /// Phase 2: auxes in dependency order (they read busses).
+-    fn render_auxes(&mut self, s: &Session, order: &[usize], blk: Block) {
++    fn render_auxes(&mut self, s: &Session, order: &[usize], blk: Block, reverse: bool) {
+         let Block { pos, frames, .. } = blk;
+-        let pdc = s.edit.delay_compensation;
+-        let lmax_a = self.aux_latency;
++        let pdc = !reverse && s.edit.delay_compensation;
++        let lmax_a = if reverse { 0 } else { self.aux_latency };
+         for t in order.iter().filter_map(|&i| s.tracks.get(i)).filter(|t| is_live(t)).filter(|t| is_aux(t)) {
+             let Some(mut st) = self.strips.remove(&t.id) else { continue };
+             if st.scratch.len() < self.max_block {
+                 st.scratch.resize(self.max_block, 0.0);
+             }
+             let live_in = self.live_input();
+-            process_strip(s, t, &mut st, &self.busses, &live_in, blk);
+-            let ch = st.buf.len();
+-            st.align.set(if pdc { lmax_a.saturating_sub(st.latency) } else { 0 }, ch);
+-            st.align.process(&mut st.buf, frames);
+-            st.send_post_age = st.send_post_age.delayed(st.align.len);
+-            st.out_extra.set(0, ch);
+-            self.route_strip(t, &mut st, pos, frames);
++            if reverse {
++                process_strip_reverse(s, t, &mut st, &self.busses, &live_in, blk);
++            } else {
++                process_strip(s, t, &mut st, &self.busses, &live_in, blk);
++                let ch = st.buf.len();
++                st.align.set(if pdc { lmax_a.saturating_sub(st.latency) } else { 0 }, ch);
++                st.align.process(&mut st.buf, frames);
++                st.send_post_age = st.send_post_age.delayed(st.align.len);
++            }
++            st.out_extra.set(0, st.buf.len());
++            self.route_strip(t, &mut st, pos, frames, !reverse);
+             self.strips.insert(t.id, st);
+         }
+     }
+ 
+     /// Master faders process the main mix.
+-    fn render_masters(&mut self, s: &Session, blk: Block) {
++    fn render_masters(&mut self, s: &Session, blk: Block, reverse: bool) {
+         let Block { pos, frames, .. } = blk;
+         // Master faders process the main mix.
+         let transport = transport_at(s, pos, !self.monitor_only, self.recording);
+@@ -612,17 +658,19 @@ impl MixEngine {
+                         d.copy_from_slice(sr);
+                     }
+                 }
+-                for (i, ins) in t.mixer.inserts.iter().enumerate() {
+-                    if let (Some(ins), Some(Some(slot))) = (ins, strip.plugins.get_mut(i))
+-                        && ins.active
+-                        && !ins.bypass
+-                        && !slot.failed
+-                    {
+-                        apply_params(slot, ins, t, i, pos);
+-                        slot.plugin.set_transport(&transport);
+-                        slot.plugin.process(&mut strip.buf, frames);
+-                        if contain_failure(slot, &mut strip.buf, frames) {
+-                            strip.failures.record(i);
++                if !reverse {
++                    for (i, ins) in t.mixer.inserts.iter().enumerate() {
++                        if let (Some(ins), Some(Some(slot))) = (ins, strip.plugins.get_mut(i))
++                            && ins.active
++                            && !ins.bypass
++                            && !slot.failed
++                        {
++                            apply_params(slot, ins, t, i, pos);
++                            slot.plugin.set_transport(&transport);
++                            slot.plugin.process(&mut strip.buf, frames);
++                            if contain_failure(slot, &mut strip.buf, frames) {
++                                strip.failures.record(i);
++                            }
+                         }
+                     }
+                 }
+@@ -636,13 +684,13 @@ impl MixEngine {
+     }
+ 
+     /// Add the metronome and copy the main mix to `out`.
+-    fn write_output(&mut self, s: &Session, blk: Block, out: &mut [Vec<f32>]) {
++    fn write_output(&mut self, s: &Session, blk: Block, out: &mut [Vec<f32>], reverse: bool) {
+         let Block { pos, frames, .. } = blk;
+         // Metronome: summed after the master fader, so it reaches the speakers without passing
+         // through any track, send or insert. Only the playback engine sets `metronome`.
+         // Not while monitoring only (transport stopped): the position does not advance there, so the
+         // start of the same beat would repeat every block as a buzz.
+-        if self.metronome && !self.monitor_only && s.edit.click && (!s.edit.flag("click.only_during_record") || self.recording) {
++        if !reverse && self.metronome && !self.monitor_only && s.edit.click && (!s.edit.flag("click.only_during_record") || self.recording) {
+             click::render(s, pos, frames, &mut self.main);
+         }
+         // Output: min(out.len(), main channels) channels; any further output channels are silent.
+@@ -683,7 +731,7 @@ impl MixEngine {
+     }
+ 
+     /// Send, meter and pan a processed strip into the busses / main mix.
+-    fn route_strip(&mut self, t: &Track, strip: &mut Strip, pos: Samples, frames: usize) {
++    fn route_strip(&mut self, t: &Track, strip: &mut Strip, pos: Samples, frames: usize, allow_out_extra: bool) {
+         let m = self.meters.entry(t.id).or_default();
+         m.measure(&strip.buf, frames, strip.gr);
+         m.plugin_failures = strip.failures;
+@@ -728,7 +776,7 @@ impl MixEngine {
+             }
+         }
+         let src: &[Vec<f32>] = match &t.mixer.output {
+-            Route::Main | Route::Bus(_) if strip.out_extra.len > 0 => {
++            Route::Main | Route::Bus(_) if allow_out_extra && strip.out_extra.len > 0 => {
+                 if strip.outbuf.len() != strip.buf.len() {
+                     strip.outbuf = vec![Vec::new(); strip.buf.len()];
+                 }
+diff --git a/crates/mix/src/stream.rs b/crates/mix/src/stream.rs
+index 2612ba5..42489fb 100644
+--- a/crates/mix/src/stream.rs
++++ b/crates/mix/src/stream.rs
+@@ -2,7 +2,7 @@ use craft_audio::{AudioBuffer, CodecId, Container, DecodeOptions, Decoder};
+ use soundcraft_model::SourceAudio;
+ use std::ffi::OsStr;
+ use std::path::{Path, PathBuf};
+-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
++use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock, RwLockReadGuard, TryLockError, Weak};
+ 
+ /// Frames per block a streamed source is read and cached in.
+@@ -33,6 +33,15 @@ const CUE_READ_BUDGET: std::time::Duration = std::time::Duration::from_millis(20
+ /// Times the audio thread tries the two views of a stream's cache before it plays silence.
+ const VIEW_TRIES: usize = 8;
+ 
++/// Direction hint set by realtime playback (`true` while `J` reverse shuttle plays) so the
++/// disk worker prioritizes blocks behind the playhead instead of only ahead of it.
++static REVERSE_STREAM: AtomicBool = AtomicBool::new(false);
++
++/// Tell the stream prefetch worker whether playback is currently moving backward (`reverse`).
++pub fn set_reverse_streaming(reverse: bool) {
++    REVERSE_STREAM.store(reverse, Ordering::Relaxed);
++}
++
+ type Block = Arc<Vec<Vec<f32>>>;
+ 
+ struct Cache {
+@@ -300,22 +309,31 @@ impl StreamedAudio {
+         })
+     }
+ 
+-    /// The blocks to keep cached, the most urgent first: each playing clip's block and the ones
+-    /// after it, nearest first across clips (a playing block before a cued one as near), then the
+-    /// block behind each playing clip.
++    /// The blocks to keep cached, the most urgent first: in forward mode, each playing clip's
++    /// block and the ones after it; in reverse shuttle mode, the current block and the ones behind it.
+     fn wanted(&self) -> Vec<u64> {
+         let blocks = self.frames.div_ceil(STREAM_BLOCK as u64);
+         let playing: Vec<u64> = self.playing().collect();
++        let reverse = REVERSE_STREAM.load(Ordering::Relaxed);
+         let per_hint = (AHEAD as usize).min((HINT_BUDGET / playing.len().max(1)).saturating_sub(2)).max(1) as u64;
+         let mut ranked: Vec<(u64, u64)> = Vec::with_capacity(STREAM_CACHE_BLOCKS * 2);
+         for &frame in playing.iter().filter(|&&f| f != IDLE) {
+             let at = frame / STREAM_BLOCK as u64;
+-            ranked.extend((0..=per_hint).map(|k| (2 * k, at.saturating_add(k))));
+-            ranked.extend(at.checked_sub(1).map(|b| (2 * (AHEAD + 1), b)));
++            if reverse {
++                ranked.extend((0..=per_hint).map(|k| (2 * k, at.saturating_sub(k))));
++                ranked.push((2 * (AHEAD + 1), at.saturating_add(1)));
++            } else {
++                ranked.extend((0..=per_hint).map(|k| (2 * k, at.saturating_add(k))));
++                ranked.extend(at.checked_sub(1).map(|b| (2 * (AHEAD + 1), b)));
++            }
+         }
+         for frame in self.cues.iter().map(|h| h.load(Ordering::Relaxed)).filter(|&f| f != IDLE) {
+             let at = frame / STREAM_BLOCK as u64;
+-            ranked.extend((0..=CUED).map(|k| (2 * k + 1, at.saturating_add(k))));
++            if reverse {
++                ranked.extend((0..=CUED).map(|k| (2 * k + 1, at.saturating_sub(k))));
++            } else {
++                ranked.extend((0..=CUED).map(|k| (2 * k + 1, at.saturating_add(k))));
++            }
+         }
+         ranked.sort_by_key(|r| r.0);
+         let mut want = Vec::with_capacity(STREAM_CACHE_BLOCKS);
+@@ -830,6 +848,22 @@ pub(crate) fn hint_upcoming(s: &soundcraft_model::Session, clip: &soundcraft_mod
+     }
+ }
+ 
++/// Counterpart to [`hint_upcoming`] when moving backward: lets the worker pre-read the tail blocks
++/// of `clip` before reverse playback enters its end.
++pub(crate) fn hint_upcoming_reverse(s: &soundcraft_model::Session, clip: &soundcraft_model::Clip) {
++    let soundcraft_model::ClipContent::Audio { source, offset } = clip.content else { return };
++    let Some(audio) = s.pool.get(source).filter(|a| is_stub(a)) else { return };
++    if !crate::on_audio_thread() {
++        return;
++    }
++    let stretch = if clip.stretch.is_finite() && clip.stretch > 0.0 { clip.stretch } else { 1.0 };
++    let end_frame = (offset as f64 + clip.length.max(0) as f64 / stretch).max(0.0) as u64;
++    let Ok(streams) = STREAMS.try_read() else { return };
++    if let Some((_, st)) = streams.iter().find(|(w, _)| std::ptr::eq(w.as_ptr(), &**audio) && w.strong_count() > 0) {
++        st.hint(end_frame, false);
++    }
++}
++
+ /// Plays `audio` from its stream when it has one, and asks for read-ahead from `first` in the
+ /// hint round of the mixer block being rendered ([`StreamedAudio::hint`]).
+ pub(crate) fn render_streamed(audio: &SourceAudio, each: impl FnOnce(&mut dyn FnMut(usize, i64) -> f32), first: i64) -> bool {
+diff --git a/crates/mix/src/stream_wasm.rs b/crates/mix/src/stream_wasm.rs
+index 7bab285..cc38cfd 100644
+--- a/crates/mix/src/stream_wasm.rs
++++ b/crates/mix/src/stream_wasm.rs
+@@ -36,6 +36,8 @@ pub fn streamed(_: &SourceAudio) -> Option<Arc<StreamedAudio>> {
+     None
+ }
+ 
++pub fn set_reverse_streaming(_: bool) {}
++
+ pub fn source_frames(audio: &SourceAudio) -> usize {
+     audio.frames()
+ }
+diff --git a/crates/mix/src/strip.rs b/crates/mix/src/strip.rs
+index 82678d9..73fbed2 100644
+--- a/crates/mix/src/strip.rs
++++ b/crates/mix/src/strip.rs
+@@ -282,8 +282,9 @@ fn monitor_input(t: &Track, strip: &mut Strip, live: &LiveInput<'_>, frames: usi
+     }
+ }
+ 
+-/// Render the audio clips overlapping the block into the strip, through their clip effects.
+-fn render_audio_clips(s: &Session, t: &Track, strip: &mut Strip, blk: Block) {
++/// Render the audio clips overlapping the block into the strip (skipping forward-only stateful
++/// `clip_fx` when `dry_reverse` is `true` so backwards shuttle stays click-free).
++fn render_audio_clips(s: &Session, t: &Track, strip: &mut Strip, blk: Block, dry_reverse: bool) {
+     let Block { pos, frames, .. } = blk;
+     let block = Range { start: pos, end: pos.saturating_add(frames as i64) };
+     for clip in t.clips() {
+@@ -291,12 +292,14 @@ fn render_audio_clips(s: &Session, t: &Track, strip: &mut Strip, blk: Block) {
+             continue;
+         }
+         if !clip.range().overlaps(&block) {
+-            if clip.start >= block.end && clip.start - block.end < crate::stream::STREAM_BLOCK as i64 {
++            if !dry_reverse && clip.start >= block.end && clip.start - block.end < crate::stream::STREAM_BLOCK as i64 {
+                 crate::stream::hint_upcoming(s, clip);
++            } else if dry_reverse && clip.end() <= block.start && block.start - clip.end() < crate::stream::STREAM_BLOCK as i64 {
++                crate::stream::hint_upcoming_reverse(s, clip);
+             }
+             continue;
+         }
+-        match clip_fx_params(s, clip.id.0) {
++        match (!dry_reverse).then(|| clip_fx_params(s, clip.id.0)).flatten() {
+             None => render_clip(s, clip, pos, frames, &mut strip.buf, &mut strip.scratch),
+             Some(params) => {
+                 let nch = strip.buf.len();
+@@ -526,6 +529,17 @@ fn gate_mute_automation(t: &Track, strip: &mut Strip, blk: Block) {
+ }
+ 
+ pub(crate) fn process_strip(s: &Session, t: &Track, strip: &mut Strip, busses: &HashMap<BusId, BusBuf>, live: &LiveInput<'_>, blk: Block) {
++    process_strip_mode(s, t, strip, busses, live, blk, false);
++}
++
++/// Reverse shuttle strip pass: renders clip audio, fades, clip gain, trim/phase, aux routing and
++/// track fader/mute automation cleanly without running forward-only stateful insert DSP over
++/// backwards block hops.
++pub(crate) fn process_strip_reverse(s: &Session, t: &Track, strip: &mut Strip, busses: &HashMap<BusId, BusBuf>, live: &LiveInput<'_>, blk: Block) {
++    process_strip_mode(s, t, strip, busses, live, blk, true);
++}
++
++fn process_strip_mode(s: &Session, t: &Track, strip: &mut Strip, busses: &HashMap<BusId, BusBuf>, live: &LiveInput<'_>, blk: Block, reverse: bool) {
+     let Block { pos, frames, any_solo } = blk;
+     zero_buf(&mut strip.buf, frames);
+     let mut input_age = SignalAge::Known(0);
+@@ -538,11 +552,11 @@ pub(crate) fn process_strip(s: &Session, t: &Track, strip: &mut Strip, busses: &
+         // Stopped: only a track that plays live MIDI input sounds (and one that just stopped
+         // doing so, to release its notes).
+         TrackKind::Instrument | TrackKind::Midi if live.monitor_only && !midi_thru(t) && !strip.live.touched() => {}
+-        TrackKind::Audio => render_audio_clips(s, t, strip, blk),
++        TrackKind::Audio => render_audio_clips(s, t, strip, blk, reverse),
+         TrackKind::Aux | TrackKind::Folder => {
+             input_age = read_aux_bus(t, strip, busses, frames);
+         }
+-        TrackKind::Instrument | TrackKind::Midi => render_instrument(s, t, strip, live, blk, &transport),
++        TrackKind::Instrument | TrackKind::Midi if !reverse => render_instrument(s, t, strip, live, blk, &transport),
+         _ => {}
+     }
+     let trim = db_to_gain(t.mixer.trim_db) * if t.mixer.phase_invert { -1.0 } else { 1.0 };
+@@ -551,7 +565,14 @@ pub(crate) fn process_strip(s: &Session, t: &Track, strip: &mut Strip, busses: &
+             c.iter_mut().take(frames).for_each(|x| *x *= trim);
+         }
+     }
+-    run_inserts(t, strip, blk, &transport, input_age);
++    if reverse {
++        strip.gr = 0.0;
++        strip.latency = 0;
++        strip.send_pre_age = input_age;
++        strip.send_post_age = input_age;
++    } else {
++        run_inserts(t, strip, blk, &transport, input_age);
++    }
+     let soloed_out = solo_muted(s, t, any_solo);
+     strip.muted = t.mixer.mute || soloed_out;
+     if t.mixer.sends.iter().flatten().any(|x| x.pre_fader) {
 diff --git a/crates/playback/src/callback.rs b/crates/playback/src/callback.rs
-index e8c81a9..6d877c8 100644
+index e8c81a9..7586db2 100644
 --- a/crates/playback/src/callback.rs
 +++ b/crates/playback/src/callback.rs
 @@ -1,5 +1,6 @@
@@ -39,7 +477,49 @@ index e8c81a9..6d877c8 100644
      OutputTrouble, Plugin, PluginEditor, PluginStateReader, PluginStates, PreparedInstance, Range, Receiver, Samples, Sender, Session, Shared,
      SyncSender, TrackId, devices, itu_stereo_fold, main_channels, midi, record, sync_channel,
  };
-@@ -412,9 +413,10 @@ impl AudioState {
+@@ -146,6 +147,7 @@ pub(crate) struct AudioState {
+     fold: [(f32, f32); MAX_CHANNELS],
+     pub(crate) pending_len: usize,
+     read: f64,
++    last_reverse: bool,
+     pub(crate) device_rate: f64,
+     input: Option<Arc<record::InputRing>>,
+     recording: bool,
+@@ -253,6 +255,7 @@ impl AudioState {
+             pending: vec![vec![0.0; BLOCK]; nch],
+             pending_len: 0,
+             read: 0.0,
++            last_reverse: false,
+             device_rate,
+             input: None,
+             recording: false,
+@@ -360,6 +363,7 @@ impl AudioState {
+                     self.playing = true;
+                     self.pending_len = 0;
+                     self.read = 0.0;
++                    self.last_reverse = self.speed() < 0.0;
+                     self.mix.reset();
+                 }
+                 Cmd::Stop => {
+@@ -368,6 +372,9 @@ impl AudioState {
+                     self.playing = false;
+                     self.end = None;
+                     self.looped = None;
++                    self.pending_len = 0;
++                    self.read = 0.0;
++                    soundcraft_mix::set_reverse_streaming(false);
+                     self.mix.reset();
+                 }
+                 Cmd::Locate(at) => {
+@@ -380,6 +387,7 @@ impl AudioState {
+                     self.heard_from = at;
+                     self.pending_len = 0;
+                     self.read = 0.0;
++                    self.last_reverse = self.speed() < 0.0;
+                     self.mix.reset();
+                 }
+             }
+@@ -412,9 +420,10 @@ impl AudioState {
          self.midi_lost |= lost;
      }
  
@@ -52,7 +532,7 @@ index e8c81a9..6d877c8 100644
      }
  
      /// How far behind `pos` the playhead the player hears is: the output latency the stream
-@@ -670,7 +672,7 @@ impl AudioState {
+@@ -670,8 +679,8 @@ impl AudioState {
          self.midi_lost(lost);
      }
  
@@ -62,7 +542,8 @@ index e8c81a9..6d877c8 100644
 +    fn render_next(&mut self, quantum: usize, reverse: bool) {
          let mut n = quantum.clamp(1, BLOCK);
          if let Some(l) = self.looped
-@@ -718,13 +720,41 @@ impl AudioState {
+             && self.pos >= l.end
+@@ -718,13 +727,41 @@ impl AudioState {
          self.due_midi(n);
          self.mix.monitor_only = !self.playing;
          self.mix.recording = self.recording;
@@ -87,7 +568,7 @@ index e8c81a9..6d877c8 100644
 +            }
 +            let back = n.min(usize::try_from(self.pos).unwrap_or(BLOCK));
 +            let start = self.pos - back as i64;
-+            self.mix.render(&self.session, start, back, &mut self.pending);
++            self.mix.render_reverse(&self.session, start, back, &mut self.pending);
 +            for c in &mut self.pending {
 +                if let Some(sl) = c.get_mut(..back) {
 +                    sl.reverse();
@@ -110,7 +591,7 @@ index e8c81a9..6d877c8 100644
          }
      }
  
-@@ -756,9 +786,11 @@ impl AudioState {
+@@ -756,9 +793,11 @@ impl AudioState {
          // The speed is read once: the callback renders at the speed it keeps for the ages of
          // the events the next one takes.
          let speed = self.speed();
@@ -124,7 +605,7 @@ index e8c81a9..6d877c8 100644
          // A pass runs while playing and recording, and on through a transport stop until the
          // command that ends it. One the UI has begun during playback counts from when it began,
          // though the command that starts it is only read below.
-@@ -818,7 +850,7 @@ impl AudioState {
+@@ -818,7 +857,7 @@ impl AudioState {
          self.midi_started = false;
          // A command may have installed a session at another sample rate: the audio is rendered
          // at the rate that is there now, at the same speed.
@@ -133,7 +614,26 @@ index e8c81a9..6d877c8 100644
          // A keyboard plays through record-enabled and input-monitored MIDI and instrument tracks.
          let midi_live = self.midi.as_ref().is_some_and(|f| f.connected() > 0)
              && self.session.tracks.iter().any(|t| matches!(t.kind, TrackKind::Instrument | TrackKind::Midi) && midi_thru(t));
-@@ -843,7 +875,7 @@ impl AudioState {
+@@ -834,6 +873,18 @@ impl AudioState {
+             return;
+         }
+         let quantum = ((callback_frames as f64 * step).ceil() as usize).clamp(1, BLOCK);
++        soundcraft_mix::set_reverse_streaming(reverse && self.playing);
++        if self.playing && reverse != self.last_reverse {
++            if self.pending_len > 0 {
++                let unread = (self.pending_len as f64 - self.read).max(0.0).floor() as i64;
++                self.pos = if self.last_reverse { self.pos.saturating_add(unread) } else { (self.pos - unread).max(0) };
++                self.shared.position.store(self.pos, Ordering::Relaxed);
++            }
++            self.pending_len = 0;
++            self.read = 0.0;
++            self.last_reverse = reverse;
++            self.mix.reset();
++        }
+         if !midi_live {
+             self.drop_midi();
+         }
+@@ -843,7 +894,7 @@ impl AudioState {
                  if !self.playing && !monitoring {
                      break;
                  }
@@ -142,6 +642,24 @@ index e8c81a9..6d877c8 100644
                  if self.pending_len == 0 {
                      break;
                  }
+@@ -855,8 +906,15 @@ impl AudioState {
+             let sample = |c: usize| {
+                 let ch = self.pending.get(c);
+                 let a = ch.and_then(|v| v.get(i0)).copied().unwrap_or(0.0);
+-                // `pending` is BLOCK long; only `pending_len` frames are valid. Hold the last one at the edge.
+-                let b = if i0 + 1 < self.pending_len { ch.and_then(|v| v.get(i0 + 1)).copied().unwrap_or(a) } else { a };
++                // Smooth slope extrapolation across block boundary eliminates staircase ticks at fractional speeds.
++                let b = if i0 + 1 < self.pending_len {
++                    ch.and_then(|v| v.get(i0 + 1)).copied().unwrap_or(a)
++                } else if i0 > 0 {
++                    let prev = ch.and_then(|v| v.get(i0 - 1)).copied().unwrap_or(a);
++                    2.0 * a - prev
++                } else {
++                    a
++                };
+                 a * (1.0 - fr) + b * fr
+             };
+             write_frame(frame, channels, nch, sounding, &self.fold, sample);
 diff --git a/crates/playback/src/lib.rs b/crates/playback/src/lib.rs
 index e803006..7a55bdb 100644
 --- a/crates/playback/src/lib.rs
@@ -183,7 +701,7 @@ index e803006..7a55bdb 100644
      }
  
 diff --git a/crates/playback/src/tests.rs b/crates/playback/src/tests.rs
-index e1ea094..565ae7d 100644
+index e1ea094..a3d684c 100644
 --- a/crates/playback/src/tests.rs
 +++ b/crates/playback/src/tests.rs
 @@ -1,5 +1,8 @@
@@ -195,7 +713,7 @@ index e1ea094..565ae7d 100644
  /// A stream that builds; `starts` says whether the device lets it play (it can refuse after a
  /// reconnect).
  struct Fake {
-@@ -2578,3 +2581,28 @@ fn a_new_pass_from_an_earlier_place_is_not_held_behind_where_the_last_one_ended(
+@@ -2578,3 +2581,82 @@ fn a_new_pass_from_an_earlier_place_is_not_held_behind_where_the_last_one_ended(
      let second = pass(&mut st, 0).unwrap();
      assert!(first >= 96_000 && second < 96_000, "the second pass is recorded where it was played: {first} then {second}");
  }
@@ -224,8 +742,62 @@ index e1ea094..565ae7d 100644
 +    assert_eq!(st.shared.position.load(Ordering::Relaxed), 0);
 +    assert!(!st.shared.playing.load(Ordering::Relaxed));
 +}
++
++#[test]
++fn shuttle_reverse_and_fractional_rates_have_no_block_boundary_clicks() {
++    use soundcraft_model::{ChannelFormat, Clip, SourceAudio, SourceId, TrackKind};
++
++    let frames = 48_000usize;
++    let freq_hz = 100.0_f32;
++    let sr = 48_000.0_f32;
++    let sine: Vec<f32> = (0..frames).map(|i| (2.0 * std::f32::consts::PI * freq_hz * i as f32 / sr).sin()).collect();
++
++    let mut s = soundcraft_model::Session::default();
++    let t = s.add_track(TrackKind::Audio, ChannelFormat::Mono, None);
++    s.pool.insert(SourceId(5), Arc::new(SourceAudio::new(craft_audio::AudioBuffer { sample_rate: 48_000, channels: vec![sine] })));
++    let id = s.new_clip_id();
++    s.track_mut(t).unwrap().playlist_mut().unwrap().clips.push(Clip::audio(id, "tone", SourceId(5), 0, 0, frames as i64));
++
++    let shared = Arc::new(Shared {
++        position: AtomicI64::new(0),
++        playing: AtomicBool::new(false),
++        speed: AtomicU32::new(1250),
++        meters: Mutex::new(MeterSnapshot::default()),
++        output_latency: Default::default(),
++    });
++    let (tx, rx) = channel();
++    let mut st = AudioState::new(rx, Arc::clone(&shared), Arc::new(s), 48_000.0, channel().0);
++
++    // 1) Forward 1.25x across multiple BLOCK=512 boundaries: every sample step must stay smooth.
++    tx.send(Cmd::Play { from: 1_000, end: None, looped: None }).unwrap();
++    let mut all_fwd = Vec::new();
++    let mut buf = vec![0.0f32; 700 * 2];
++    for _ in 0..4 {
++        st.fill(&mut buf, 2);
++        all_fwd.extend(buf.chunks(2).map(|f| f[0]));
++    }
++    let max_step = 2.0 * std::f32::consts::PI * freq_hz * 1.25 / sr + 1e-3;
++    for w in all_fwd.windows(2).skip(2) {
++        let diff = (w[1] - w[0]).abs();
++        assert!(diff <= max_step, "forward 1.25x block-boundary discontinuity: diff={diff} > {max_step}");
++    }
++
++    // 2) Reverse -1.25x across multiple BLOCK=512 boundaries: must stay equally smooth & click-free.
++    shared.speed.store(-1250, Ordering::Relaxed);
++    tx.send(Cmd::Play { from: 24_000, end: None, looped: None }).unwrap();
++    let mut all_rev = Vec::new();
++    for _ in 0..4 {
++        st.fill(&mut buf, 2);
++        all_rev.extend(buf.chunks(2).map(|f| f[0]));
++    }
++    assert!(all_rev.iter().any(|&v| v.abs() > 0.1), "reverse shuttle must emit audible audio");
++    for w in all_rev.windows(2).skip(2) {
++        let diff = (w[1] - w[0]).abs();
++        assert!(diff <= max_step, "reverse -1.25x block-boundary discontinuity: diff={diff} > {max_step}");
++    }
++}
 diff --git a/crates/ui-egui/src/app.rs b/crates/ui-egui/src/app.rs
-index 0709e57..85e0885 100644
+index d2d319b..fa30b7d 100644
 --- a/crates/ui-egui/src/app.rs
 +++ b/crates/ui-egui/src/app.rs
 @@ -69,6 +69,7 @@ impl SoundApp {
@@ -237,10 +809,18 @@ index 0709e57..85e0885 100644
              midi: midi_editor::MidiEditorState::default(),
              ops: ops_windows::OpsState::default(),
 diff --git a/crates/ui-egui/src/app/playback.rs b/crates/ui-egui/src/app/playback.rs
-index 28935b3..3540539 100644
+index 28935b3..319d892 100644
 --- a/crates/ui-egui/src/app/playback.rs
 +++ b/crates/ui-egui/src/app/playback.rs
-@@ -524,6 +524,11 @@ impl SoundApp {
+@@ -60,6 +60,7 @@ impl SoundApp {
+             p.set_speed(1.0);
+             p.stop();
+         }
++        self.shuttle = crate::custom_shuttle::ShuttleState::default();
+         if self.engine.transport.recording {
+             self.finish_recording();
+         }
+@@ -524,6 +525,11 @@ impl SoundApp {
                      }
                      self.play_from_selection();
                  }
@@ -252,11 +832,19 @@ index 28935b3..3540539 100644
                  TransportRequest::Scrub(at) => self.engine.transport.position = at,
                  TransportRequest::AllNotesOff => {}
              }
+@@ -534,6 +540,7 @@ impl SoundApp {
+             let ended = self.engine.transport.playing && !playing;
+             if ended {
+                 p.set_speed(1.0);
++                self.shuttle = crate::custom_shuttle::ShuttleState::default();
+             }
+             if self.engine.transport.playing {
+                 self.engine.transport.position = p.position();
 diff --git a/crates/ui-egui/src/lib.rs b/crates/ui-egui/src/lib.rs
-index 804858c..5e7cb67 100644
+index 26f7d4d..1a0f1fd 100644
 --- a/crates/ui-egui/src/lib.rs
 +++ b/crates/ui-egui/src/lib.rs
-@@ -62,6 +62,7 @@ pub use panels::extra_windows;
+@@ -68,6 +68,7 @@ pub use panels::extra_windows;
  pub use panels::midi_editor;
  pub use panels::sampler_window;
  pub use panels::score_editor;
@@ -264,7 +852,7 @@ index 804858c..5e7cb67 100644
  pub use panels::video_window;
  pub use panels::windows;
  
-@@ -462,6 +463,7 @@ pub struct SoundApp {
+@@ -482,6 +483,7 @@ pub struct SoundApp {
      /// peaks since the previous take. The only reader of the player's meters; windows read this.
      pub(crate) meter_snapshot: soundcraft_playback::MeterSnapshot,
      pub gesture: Option<Gesture>,
@@ -273,10 +861,10 @@ index 804858c..5e7cb67 100644
      pub midi: midi_editor::MidiEditorState,
      pub ops: ops_windows::OpsState,
 diff --git a/crates/ui-egui/src/shortcuts.rs b/crates/ui-egui/src/shortcuts.rs
-index af675a0..625ac7a 100644
+index aa8c7be..ddf1c98 100644
 --- a/crates/ui-egui/src/shortcuts.rs
 +++ b/crates/ui-egui/src/shortcuts.rs
-@@ -107,6 +107,15 @@ pub fn handle(app: &mut SoundApp, ctx: &egui::Context) {
+@@ -111,6 +111,15 @@ pub fn handle(app: &mut SoundApp, ctx: &egui::Context) {
          if fixed(app, key, mods, mac) {
              continue;
          }
@@ -292,7 +880,7 @@ index af675a0..625ac7a 100644
          if !registered(app, key, mods, mac)
              && let Some(base) = shifted_symbol_base(key, physical, mods)
          {
-@@ -467,8 +476,8 @@ fn commands_focus(app: &mut SoundApp, key: Key, shift: bool) -> bool {
+@@ -481,8 +490,8 @@ fn commands_focus(app: &mut SoundApp, key: Key, shift: bool) -> bool {
              move_selection_track(app, 1);
              return true;
          }

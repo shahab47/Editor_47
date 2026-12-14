@@ -4,8 +4,10 @@
 //! - `edit.select_from_event_to_start` (`Shift+A`): select clips from the selected event to the start
 //!   (within active Edit Groups if grouped, otherwise across the entire timeline).
 //! - `edit.remove_gaps` (`Shift+G`): remove all gaps between selected clips on a single track.
+//! - `edit.remove_gaps_multitrack` (`Alt+Shift+G`): remove shared empty gaps across selected/grouped
+//!   tracks while preserving inter-track sync offsets.
 
-use super::{CommandSpec, always, bad, clip_ids_param, has_selection, range_param};
+use super::{CommandSpec, always, bad, clip_ids_param, has_selection, position_param, range_param, tracks_param};
 use crate::edit as ops;
 use crate::{Engine, Result, cmd};
 use serde_json::{Value, json};
@@ -35,12 +37,21 @@ pub fn specs() -> Vec<CommandSpec> {
         ),
         cmd!(
             "edit.remove_gaps",
-            "Remove Gaps",
-            ["Edit"],
+            "Remove Gaps (Single Track)",
+            ["Edit", "Remove Gaps"],
             None,
-            "{clips?} — closes all gaps between selected clips on a single track",
-            has_selection,
+            "{clips?} — closes all gaps between 2+ selected unlocked clips on a single track",
+            single_track_remove_gaps_enabled,
             remove_gaps
+        ),
+        cmd!(
+            "edit.remove_gaps_multitrack",
+            "Remove Gaps (Multi-Track)",
+            ["Edit", "Remove Gaps"],
+            None,
+            "{tracks?, start?, end?} — closes shared empty gaps across selected/grouped tracks while preserving sync",
+            multitrack_remove_gaps_enabled,
+            remove_gaps_multitrack
         ),
         cmd!(
             noundo "edit.set_export_range",
@@ -197,6 +208,118 @@ fn select_from_event(e: &mut Engine, p: &Value, to_end: bool, id: &str) -> Resul
     }))
 }
 
+fn single_track_remove_gaps_enabled(e: &Engine) -> std::result::Result<(), String> {
+    let s = e.session();
+    let mut track: Option<TrackId> = None;
+    let mut count = 0usize;
+    for cid in &s.edit.selected_clips {
+        let Some((tid, c)) = s.find_clip(*cid) else { continue };
+        if c.time_locked || c.edit_locked {
+            continue;
+        }
+        match track {
+            None => {
+                track = Some(tid);
+                count = 1;
+            }
+            Some(prev) if prev == tid => count += 1,
+            Some(_) => return Err("select clips on a single track only".into()),
+        }
+    }
+    if track.is_some() && count >= 2 {
+        Ok(())
+    } else {
+        Err("select two or more unlocked clips on a single track".into())
+    }
+}
+
+fn expand_active_edit_groups(s: &Session, set: &mut HashSet<TrackId>) {
+    if set.is_empty() {
+        return;
+    }
+    for g in s.groups.iter().filter(|g| g.active && g.edit) {
+        if g.members.iter().any(|m| set.contains(m)) {
+            set.extend(g.members.iter().copied());
+        }
+    }
+}
+
+fn resolve_multitrack_targets(e: &Engine, p: &Value, cmd_id: &str) -> Result<Vec<TrackId>> {
+    let s = e.session();
+    if p.get("tracks").is_some() || p.get("track").is_some() {
+        let explicit: HashSet<TrackId> = tracks_param(e, cmd_id, p)?.into_iter().collect();
+        return Ok(s
+            .tracks
+            .iter()
+            .filter(|t| t.kind.has_playlist() && explicit.contains(&t.id))
+            .map(|t| t.id)
+            .collect());
+    }
+
+    let mut set: HashSet<TrackId> = s
+        .edit
+        .selected_tracks
+        .iter()
+        .copied()
+        .filter(|tid| s.track(*tid).is_some_and(|t| t.kind.has_playlist()))
+        .collect();
+    expand_active_edit_groups(s, &mut set);
+
+    if set.len() < 2 {
+        let mut clip_tracks: HashSet<TrackId> = s
+            .edit
+            .selected_clips
+            .iter()
+            .filter_map(|cid| s.find_clip(*cid).map(|(tid, _)| tid))
+            .filter(|tid| s.track(*tid).is_some_and(|t| t.kind.has_playlist()))
+            .collect();
+        expand_active_edit_groups(s, &mut clip_tracks);
+        set.extend(clip_tracks);
+    }
+
+    // If the user toggled an Edit Group active in the Groups list before clicking any track,
+    // use active multi-track Edit Groups directly when no track/clip selection is active.
+    if set.is_empty() {
+        for g in s.groups.iter().filter(|g| g.active && g.edit) {
+            let playlist_members: Vec<TrackId> = g
+                .members
+                .iter()
+                .copied()
+                .filter(|tid| s.track(*tid).is_some_and(|t| t.kind.has_playlist()))
+                .collect();
+            if playlist_members.len() >= 2 {
+                set.extend(playlist_members);
+            }
+        }
+    }
+
+    Ok(s.tracks
+        .iter()
+        .filter(|t| t.kind.has_playlist() && set.contains(&t.id))
+        .map(|t| t.id)
+        .collect())
+}
+
+fn multitrack_remove_gaps_enabled(e: &Engine) -> std::result::Result<(), String> {
+    let Ok(targets) = resolve_multitrack_targets(e, &Value::Null, "edit.remove_gaps_multitrack") else {
+        return Err("select two or more tracks or an active group".into());
+    };
+    if targets.len() >= 2 {
+        Ok(())
+    } else {
+        Err("select two or more tracks or an active group".into())
+    }
+}
+
+fn shift_for_gaps(pos: Samples, gaps: &[(Samples, Samples)]) -> Samples {
+    gaps.iter().filter(|&&(_, b)| b <= pos).map(|&(a, b)| b - a).sum()
+}
+
+fn is_single_clip_leftover_selection(s: &Session) -> bool {
+    s.edit.selected_clips.len() == 1
+        && s.find_clip(s.edit.selected_clips[0]).is_some_and(|(_, c)| c.range() == s.edit.selection)
+}
+
 fn remove_gaps(e: &mut Engine, p: &Value) -> Result<Value> {
     let id = "edit.remove_gaps";
     let ids = clip_ids_param(e, p);
@@ -255,6 +378,141 @@ fn remove_gaps(e: &mut Engine, p: &Value) -> Result<Value> {
         "track": track,
         "clips": kept_ids.len(),
         "selection": range,
+    }))
+}
+
+fn remove_gaps_multitrack(e: &mut Engine, p: &Value) -> Result<Value> {
+    let id = "edit.remove_gaps_multitrack";
+    let targets = resolve_multitrack_targets(e, p, id)?;
+    if targets.len() < 2 {
+        return Err(bad(id, "select two or more tracks or an active group"));
+    }
+
+    let explicit_start = position_param(e, id, p, "start")?;
+    let explicit_end = position_param(e, id, p, "end")?;
+    let explicit_range = match (explicit_start, explicit_end) {
+        (Some(a), Some(b)) if b > a => Some(Range::new(a.max(0), b.max(0))),
+        (Some(_), Some(_)) | (Some(_), None) | (None, Some(_)) => {
+            return Err(bad(id, "pass both `start` and `end` with `end > start`"));
+        }
+        (None, None) => None,
+    };
+
+    let s = e.session();
+    let mut intervals: Vec<(Samples, Samples)> = Vec::new();
+    let mut global_min = Samples::MAX;
+    let mut global_max = Samples::MIN;
+    let mut total_clips = 0usize;
+
+    for tid in &targets {
+        let Some(tr) = s.track(*tid) else { continue };
+        for c in tr.clips() {
+            let st = c.start.max(0);
+            let en = c.end().max(0);
+            total_clips += 1;
+            global_min = global_min.min(st);
+            global_max = global_max.max(en);
+            if en > st {
+                intervals.push((st, en));
+            }
+        }
+    }
+
+    if total_clips < 2 || intervals.len() < 2 {
+        return Err(bad(id, "no gaps between clips on the selected tracks"));
+    }
+
+    intervals.sort_by_key(|&(st, en)| (st, en));
+    let mut occupied: Vec<(Samples, Samples)> = Vec::with_capacity(intervals.len());
+    for (st, en) in intervals {
+        if let Some(last) = occupied.last_mut()
+            && st <= last.1
+        {
+            last.1 = last.1.max(en);
+        } else {
+            occupied.push((st, en));
+        }
+    }
+
+    if occupied.len() < 2 {
+        return Err(bad(id, "no shared empty gaps between clips across the selected tracks"));
+    }
+
+    let scan_range = if let Some(r) = explicit_range {
+        r
+    } else if !s.edit.selection.is_empty() && !is_single_clip_leftover_selection(s) {
+        s.edit.selection
+    } else {
+        Range::new(global_min.max(0), global_max.max(0))
+    };
+
+    let mut gaps: Vec<(Samples, Samples)> = Vec::new();
+    for pair in occupied.windows(2) {
+        let a = pair[0].1.max(scan_range.start);
+        let b = pair[1].0.min(scan_range.end);
+        if a < b {
+            gaps.push((a, b));
+        }
+    }
+
+    if gaps.is_empty() {
+        return Err(bad(id, "no shared empty gaps between clips in the target range"));
+    }
+
+    let first_gap_end = gaps[0].1;
+    for tid in &targets {
+        let Some(tr) = s.track(*tid) else { continue };
+        if tr.clips().iter().any(|c| c.start >= first_gap_end && (c.time_locked || c.edit_locked)) {
+            return Err(bad(id, "cannot preserve sync across time-locked or edit-locked clips"));
+        }
+    }
+
+    let total_removed: Samples = gaps.iter().map(|&(a, b)| b - a).sum();
+    let s = e.session_mut();
+    let move_auto = s.edit.automation_follows_edit;
+
+    for tid in &targets {
+        let Some(tr) = s.track_mut(*tid) else { continue };
+        if let Some(pl) = tr.playlist_mut() {
+            for c in &mut pl.clips {
+                let d = shift_for_gaps(c.start, &gaps);
+                if d > 0 {
+                    c.start = c.start.saturating_sub(d);
+                }
+            }
+            pl.sort();
+        }
+        if move_auto {
+            for lane in &mut tr.automation {
+                lane.points.retain(|pt| !gaps.iter().any(|&(a, b)| pt.at >= a && pt.at < b));
+                for pt in &mut lane.points {
+                    let d = shift_for_gaps(pt.at, &gaps);
+                    if d > 0 {
+                        pt.at = pt.at.saturating_sub(d);
+                    }
+                }
+                lane.points.sort_by_key(|p| p.at);
+                lane.points.dedup_by_key(|p| p.at);
+            }
+        }
+    }
+
+    s.edit.selected_tracks = targets.clone();
+    if !s.edit.selection.is_empty() {
+        let st = s.edit.selection.start.saturating_sub(shift_for_gaps(s.edit.selection.start, &gaps));
+        let en = s.edit.selection.end.saturating_sub(shift_for_gaps(s.edit.selection.end, &gaps)).max(st);
+        let range = Range::new(st, en);
+        s.edit.selection = range;
+        if s.edit.link_timeline_edit {
+            s.edit.timeline_selection = range;
+        }
+    }
+
+    Ok(json!({
+        "tracks": targets,
+        "gaps_removed": gaps.len(),
+        "samples_removed": total_removed,
+        "selection": s.edit.selection,
     }))
 }
 
@@ -335,11 +593,102 @@ mod tests {
         let starts: Vec<(Samples, Samples)> = e.session().track(t1).unwrap().clips().iter().map(|x| (x.start, x.end())).collect();
         assert_eq!(starts, vec![(0, 100), (100, 200), (200, 300)]);
         assert_eq!(e.session().edit.selection, Range::new(0, 300));
-        assert_eq!(e.undo_label(), Some("Remove Gaps"));
+        assert_eq!(e.undo_label(), Some("Remove Gaps (Single Track)"));
 
         assert!(e.undo());
         let restored: Vec<Samples> = e.session().track(t1).unwrap().clips().iter().map(|x| x.start).collect();
         assert_eq!(restored, vec![0, 200, 500]);
+    }
+
+    #[test]
+    fn remove_gaps_enable_state_requires_two_unlocked_clips_on_one_track() {
+        let (mut e, _, _, _, c) = test_engine();
+        let spec = crate::find_command("edit.remove_gaps").unwrap();
+        assert!((spec.enabled)(&e).is_err());
+
+        e.execute("edit.select", &json!({"clips": [c[0].0]})).unwrap();
+        assert!((spec.enabled)(&e).is_err());
+
+        e.execute("edit.select", &json!({"clips": [c[0].0, c[3].0]})).unwrap();
+        assert!((spec.enabled)(&e).is_err());
+
+        e.execute("edit.select", &json!({"clips": [c[0].0, c[1].0]})).unwrap();
+        assert!((spec.enabled)(&e).is_ok());
+    }
+
+    #[test]
+    fn remove_gaps_multitrack_preserves_sync_offset_and_lead_in() {
+        let mut s = Session::default();
+        let src = SourceId(1);
+        let t1 = s.add_track(TrackKind::Audio, ChannelFormat::Mono, Some("Track 1"));
+        let t2 = s.add_track(TrackKind::Audio, ChannelFormat::Mono, Some("Track 2"));
+        let t3 = s.add_track(TrackKind::Audio, ChannelFormat::Mono, Some("Other"));
+
+        let mut place = |t: TrackId, name: &str, start: Samples, len: Samples| {
+            let id = s.new_clip_id();
+            ops::place_clip(&mut s, t, Clip::audio(id, name, src, 0, start, len));
+            id
+        };
+        // Lead-in 0..20 untouched; 20..110 busy; shared gap 110..120 (10 units);
+        // Track 2 resumes at 120, Track 1 resumes 5 units later at 125 (5-unit sync offset!).
+        place(t1, "A1", 20, 90);
+        place(t1, "A2", 125, 55);
+        place(t2, "B1", 20, 90);
+        place(t2, "B2", 120, 60);
+        place(t3, "C1", 500, 50);
+
+        let mut e = Engine::new(s);
+        let mt_spec = crate::find_command("edit.remove_gaps_multitrack").unwrap();
+        assert!((mt_spec.enabled)(&e).is_err());
+
+        // Single track selected -> still disabled.
+        e.execute("edit.select", &json!({"tracks": [t1.0]})).unwrap();
+        assert!((mt_spec.enabled)(&e).is_err());
+
+        // Select Track 1 & Track 2 -> enabled.
+        e.execute("edit.select", &json!({"tracks": [t1.0, t2.0]})).unwrap();
+        assert!((mt_spec.enabled)(&e).is_ok());
+
+        let res = e.execute("edit.remove_gaps_multitrack", &json!({})).unwrap();
+        assert_eq!(res["gaps_removed"], 1);
+        assert_eq!(res["samples_removed"], 10);
+
+        let t1_starts: Vec<Samples> = e.session().track(t1).unwrap().clips().iter().map(|c| c.start).collect();
+        let t2_starts: Vec<Samples> = e.session().track(t2).unwrap().clips().iter().map(|c| c.start).collect();
+        assert_eq!(t1_starts, vec![20, 115]); // 125 - 10 = 115
+        assert_eq!(t2_starts, vec![20, 110]); // 120 - 10 = 110 (5-unit sync diff preserved!)
+        assert_eq!(e.session().track(t3).unwrap().clips()[0].start, 500);
+        assert_eq!(e.undo_label(), Some("Remove Gaps (Multi-Track)"));
+
+        assert!(e.undo());
+        let restored_t1: Vec<Samples> = e.session().track(t1).unwrap().clips().iter().map(|c| c.start).collect();
+        let restored_t2: Vec<Samples> = e.session().track(t2).unwrap().clips().iter().map(|c| c.start).collect();
+        assert_eq!(restored_t1, vec![20, 125]);
+        assert_eq!(restored_t2, vec![20, 120]);
+    }
+
+    #[test]
+    fn remove_gaps_multitrack_supports_active_group_without_clip_selection() {
+        let (mut e, t1, t2, t3, _) = test_engine();
+        // t1: (0..100), (200..300), (500..600); t2: (50..150), (300..400).
+        // Occupied union on {t1, t2}: [0..150], [200..400], [500..600] -> gaps [150..200] (50) and [400..500] (100).
+        e.execute("track.group", &json!({"name": "Dialog", "tracks": [t1.0, t2.0], "edit": true, "mix": false})).unwrap();
+        e.execute("edit.select_none", &json!({})).unwrap();
+        // Clear track selection to simulate toggling a group active directly.
+        e.session_mut().edit.selected_tracks.clear();
+
+        let mt_spec = crate::find_command("edit.remove_gaps_multitrack").unwrap();
+        assert!((mt_spec.enabled)(&e).is_ok());
+
+        e.execute("edit.remove_gaps_multitrack", &json!({})).unwrap();
+        let t1_starts: Vec<Samples> = e.session().track(t1).unwrap().clips().iter().map(|c| c.start).collect();
+        let t2_starts: Vec<Samples> = e.session().track(t2).unwrap().clips().iter().map(|c| c.start).collect();
+        // 200 -> 150 (-50), 300 -> 250 (-50), 500 -> 350 (-150); H1(0), G1(50) unchanged.
+        assert_eq!(t1_starts, vec![0, 150, 350]);
+        assert_eq!(t2_starts, vec![50, 250]);
+        // Untouched Music track stays at (0, 400).
+        let t3_starts: Vec<Samples> = e.session().track(t3).unwrap().clips().iter().map(|c| c.start).collect();
+        assert_eq!(t3_starts, vec![0, 400]);
     }
 
     #[test]
@@ -357,6 +706,37 @@ mod tests {
         e.execute("edit.clear_export_range", &json!({})).unwrap();
         assert_eq!(export_range(e.session()), None);
         assert!(bounce_range(&e, "file.bounce_mix", &json!({})).unwrap().is_empty());
+    }
+
+    #[test]
+    fn remove_gaps_multitrack_respects_selection_range_automation_and_locked_clips() {
+        let (mut e, t1, t2, _, _) = test_engine();
+        // t1: (0..100), (200..300), (500..600); t2: (50..150), (300..400).
+        // Shared gaps are [150..200] (50) and [400..500] (100).
+        // Set track volume automation points across [170] (in removed gap) and [450] (after).
+        e.execute("automation.set_point", &json!({"track": t1.0, "param": "volume", "at": 170, "value": -6.0})).unwrap();
+        e.execute("automation.set_point", &json!({"track": t1.0, "param": "volume", "at": 520, "value": -3.0})).unwrap();
+
+        // Restrict selection to [120..250] so ONLY [150..200] collapses while later clips still shift by -50!
+        e.execute("edit.select", &json!({"tracks": [t1.0, t2.0], "start": 120, "end": 250})).unwrap();
+        let res = e.execute("edit.remove_gaps_multitrack", &json!({})).unwrap();
+        assert_eq!(res["gaps_removed"], 1);
+        assert_eq!(res["samples_removed"], 50);
+
+        let t1_starts: Vec<Samples> = e.session().track(t1).unwrap().clips().iter().map(|c| c.start).collect();
+        let t2_starts: Vec<Samples> = e.session().track(t2).unwrap().clips().iter().map(|c| c.start).collect();
+        assert_eq!(t1_starts, vec![0, 150, 450]);
+        assert_eq!(t2_starts, vec![50, 250]);
+
+        let vol = e.session().track(t1).unwrap().lane(&soundcraft_model::AutoParam::Volume).unwrap();
+        assert!(vol.points.iter().all(|p| p.at != 170), "automation inside removed gap should clear");
+        assert!(vol.points.iter().any(|p| p.at == 470), "automation after removed gap shifts 520->470: {:?}", vol.points);
+
+        // Locking a downstream clip refuses to break sync.
+        let lock_id = e.session().track(t1).unwrap().clips()[2].id;
+        e.session_mut().track_mut(t1).unwrap().playlist_mut().unwrap().clips.iter_mut().find(|c| c.id == lock_id).unwrap().time_locked = true;
+        e.execute("edit.select", &json!({"tracks": [t1.0, t2.0], "start": 300, "end": 500})).unwrap();
+        assert!(e.execute("edit.remove_gaps_multitrack", &json!({})).is_err());
     }
 
     #[test]

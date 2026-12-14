@@ -146,7 +146,7 @@ git push origin main
 - ❌ **هرگز** فایل راهنما، `RULES.md`، `SKILL.md`، اسکریپت یا `PROCESS_LOG.md` را داخل `episodes/` یا `*_local/` نگذار (در گیت ذخیره نمی‌شود و گم می‌شود!).
 - ❌ **هرگز** فایل خام اپیزود، ویس مهمان تک‌اپیزودی یا آهنگ‌های اختصاصی یک اپیزود را داخل `assets/` نریز (`assets/` فقط برای فایل‌های کوچکِ دائمی و مشترکِ همهٔ اپیزودهاست).
 - ❌ **هرگز** مسیرهای ثابت مختص یک کامپیوتر (مثل `C:\Users\...`) را در اسکریپت‌ها هاردکد نکن؛ همیشه از `env_config.py` استفاده کن.
-- ❌ **هرگز** کل سورس برنامه‌های متن‌باز یا پوشه‌های `*_local/` و `dist/` را در `development/` کامیت نکن؛ فقط پچ‌ها (`*.patch`)، ماژول‌های سبک `overlay/`، مستندات و **دقیقاً یک فایل اجرایی (فقط آخرین نسخه با نام دقیق `<Edition Name> v<version>.exe`، مثلاً `SoundCraft 47 v0.21.0-47.5.exe`)** داخل `development/<app>/` نگه داشته می‌شود. هنگام ساخت نسخهٔ جدیدتر، فایل نسخهٔ قبلی حتماً حذف و جایگزین می‌شود و هرگز نام‌های موقت مثل `-new.exe` مجاز نیستند (حفظ خودکار توسط `.githooks/` و `Sync-LatestBinary.ps1` + انتشار همزمان روی [GitHub Releases](https://github.com/shahab47/Editor_47/releases)).
+- ❌ **هرگز** کل سورس برنامه‌های متن‌باز یا پوشه‌های `*_local/` و `dist/` را در `development/` کامیت نکن؛ فقط پچ‌ها (`*.patch`)، ماژول‌های سبک `overlay/`، مستندات و **دقیقاً یک فایل اجرایی (فقط آخرین نسخه با نام دقیق `<Edition Name> v<version>.exe`، مثلاً `SoundCraft 47 v0.21.0-47.6.exe`)** داخل `development/<app>/` نگه داشته می‌شود. هنگام ساخت نسخهٔ جدیدتر، فایل نسخهٔ قبلی حتماً حذف و جایگزین می‌شود و هرگز نام‌های موقت مثل `-new.exe` مجاز نیستند (حفظ خودکار توسط `.githooks/` و `Sync-LatestBinary.ps1` + انتشار همزمان روی [GitHub Releases](https://github.com/shahab47/Editor_47/releases)).
 
 ---
 
@@ -159,7 +159,7 @@ git push origin main
 | [`sepanj/podcast/`](sepanj/podcast/) | ✅ **فعال و کامل (`v3.0`)** | ادیت فوق‌سریع، غیرمخرب و ۰-دریفتِ پادکست چندلاینهٔ سپنج با **SoundCraft** |
 | [`sepanj/video/`](sepanj/video/) | ✅ **فعال و کامل (`v1.0`)** | ساخت خودکار ویدیوی «سپنج تصویری» (`1080p @ 30fps, 1 Mbps`) از `.psd` + صدا با **Remotion** |
 | [`reels/voice_type_1/`](reels/voice_type_1/) | ✅ **فعال و کامل (`v1.0`)** | قالب مستقل **Reels for Voices Type 1** (`1080×1920`، زوم ۱۰٪، نورپردازی و پلیر اینستاگرام) |
-| [`development/`](development/) | ✅ **فعال (`SoundCraft 47 v0.21.0-47.5`)** | نگهداری پچ‌های مستقل (`.patch` + ماژول‌های `overlay/`)، آخرین نسخهٔ اجرایی (`SoundCraft 47 v0.21.0-47.5.exe`) و سیستم بیلد قابل تکرار — شامل [`development/soundcraft/`](development/soundcraft/) با ۱۵ پچ و آیکون اختصاصی `47` (کلون سورس اصلی فقط در `upstream_local/` ایگنورشده) |
+| [`development/`](development/) | ✅ **فعال (`SoundCraft 47 v0.21.0-47.6`)** | نگهداری پچ‌های مستقل (`.patch` + ماژول‌های `overlay/`)، آخرین نسخهٔ اجرایی (`SoundCraft 47 v0.21.0-47.6.exe`) و سیستم بیلد قابل تکرار — شامل [`development/soundcraft/`](development/soundcraft/) با ۱۶ پچ و آیکون اختصاصی `47` (کلون سورس اصلی فقط در `upstream_local/` ایگنورشده) |
 | پروژه‌های آینده (مثل زیرنویس اینستاگرام) | ⏳ رزرو برای آینده | هر پروژه به‌صورت پوشهٔ مستقل در ریشه اضافه خواهد شد |
 
 **قالب استاندارد هر ماژول جدید در آینده:**
@@ -197,7 +197,7 @@ python reels/voice_type_1/scripts/raw_guard.py selftest
 # ۶. فعال‌سازی هوک‌های خودکار همگام‌سازی آخرین نسخهٔ اجرایی (یک‌بار پس از کلون):
 git config core.hooksPath .githooks
 
-# ۷. ساخت نسخهٔ شخصی‌سازی‌شدهٔ SoundCraft 47 (v0.21.0-47.5) روی هر سیستم ویندوز:
+# ۷. ساخت نسخهٔ شخصی‌سازی‌شدهٔ SoundCraft 47 (v0.21.0-47.6) روی هر سیستم ویندوز:
 cd development\soundcraft
 .\check-patches.cmd
 .\build.cmd
