@@ -8,9 +8,9 @@
 
 برای استفاده روی یک کامپیوتر جدید **اصلاً نیازی به نصب Rust، کامپایلر یا بیلد کردن نیست**؛ کافی است مخزن را `clone` یا `pull` کنید — آخرین نسخهٔ بیلدشده مستقیم داخل پوشهٔ همان برنامه آمادهٔ اجراست:
 
-### اجرای مستقیم **SoundCraft 47** (`v0.21.0-47.2` — ویندوز ۶۴ بیتی)
+### اجرای مستقیم **SoundCraft 47** (`v0.21.0-47.5` — ویندوز ۶۴ بیتی)
 1. **روش اول (مستقیم داخل همین پوشه پس از `git clone` / `git pull` — پیشنهادی):**
-   - وارد پوشهٔ [`development/soundcraft/`](soundcraft/) شوید و فایل **`SoundCraft 47 v0.21.0-47.2.exe`** را مستقیم دابل‌کلیک کنید!
+   - وارد پوشهٔ [`development/soundcraft/`](soundcraft/) شوید و فایل **`SoundCraft 47 v0.21.0-47.5.exe`** را مستقیم دابل‌کلیک کنید!
    - هر زمان در آینده نسخهٔ جدیدتری روی گیت‌هاب منتشر شود، با یک **`git pull`** فایل قدیمی خودکار حذف شده و نسخهٔ جدیدتر جایگزین آن می‌شود.
    - برای فعال‌سازی خودکار همگام‌سازی و حذف فایل‌های قدیمی محلی پس از `pull`، یک‌بار روی هر سیستم این دستور را بزنید:
      ```powershell
@@ -18,13 +18,13 @@
      ```
 2. **روش دوم (دانلود مستقیم بدون کلون مخزن از GitHub Releases):**
    - **فایل اجرایی مستقیم بدون نصب (`~61 MB`):**
-     [SoundCraft 47 v0.21.0-47.2.exe](https://github.com/shahab47/Editor_47/releases/tag/soundcraft-v0.21.0-47.2) *(یا [دانلود مستقیم از همین ریپو](soundcraft/SoundCraft%2047%20v0.21.0-47.2.exe))*
+     [SoundCraft 47 v0.21.0-47.5.exe](https://github.com/shahab47/Editor_47/releases/tag/soundcraft-v0.21.0-47.5) *(یا [دانلود مستقیم از همین ریپو](soundcraft/SoundCraft%2047%20v0.21.0-47.5.exe))*
    - **نسخهٔ فشرده و سبک‌تر (`~25 MB`):**
-     [soundcraft-47-v0.21.0-47.2-win-x64.zip](https://github.com/shahab47/Editor_47/releases/download/soundcraft-v0.21.0-47.2/soundcraft-47-v0.21.0-47.2-win-x64.zip)
+     [soundcraft-47-v0.21.0-47.5-win-x64.zip](https://github.com/shahab47/Editor_47/releases/download/soundcraft-v0.21.0-47.5/soundcraft-47-v0.21.0-47.5-win-x64.zip)
    - **صفحهٔ همهٔ ریلیزها:** [GitHub Releases](https://github.com/shahab47/Editor_47/releases)
 3. **نکتهٔ بار اول روی ویندوز:** اگر پیام امنیتی `Windows protected your PC` (SmartScreen) نمایش داده شد، روی **`More info`** و سپس **`Run anyway`** بزنید. تمام تنظیمات و پروژه‌های شما در `%APPDATA%\SoundCraft\` حفظ می‌شوند.
 
-> راهنمای کامل شورتکات‌ها، امکانات هر ۱۱ پچ و نحوهٔ بیلد دستی از سورس: [`development/soundcraft/README.md`](soundcraft/README.md)
+> راهنمای کامل شورتکات‌ها، امکانات هر ۱۵ پچ و نحوهٔ بیلد دستی از سورس: [`development/soundcraft/README.md`](soundcraft/README.md)
 
 ---
 
@@ -40,13 +40,13 @@ development/
 │   ├── upstream.json
 │   └── patches/.gitkeep
 │
-└── soundcraft/                              # [فعال ✅ — SoundCraft 47 v0.21.0-47.2] ۱۱ پچ + آیکون ۴۷ + بیلد یک‌دستوری
-    ├── SoundCraft 47 v0.21.0-47.2.exe       # [Git ✅] دقیقاً آخرین نسخهٔ بیلدشده با نام رسمی (قدیمی‌ها همیشه حذف می‌شوند!)
+└── soundcraft/                              # [فعال ✅ — SoundCraft 47 v0.21.0-47.5] ۱۵ پچ + آیکون ۴۷ + بیلد یک‌دستوری
+    ├── SoundCraft 47 v0.21.0-47.5.exe       # [Git ✅] دقیقاً آخرین نسخهٔ بیلدشده با نام رسمی (قدیمی‌ها همیشه حذف می‌شوند!)
     ├── README.md                            # [Git ✅] راهنمای اجرا، شرح دقیق هر پچ، نکات استفاده، نحوهٔ بیلد و انتشار
     ├── upstream.json                        # [Git ✅] مشخصات ساختاریافته (ماشین‌خوان برای هوش مصنوعی)
     ├── config.json                          # [Git ✅] نسخهٔ پین‌شده، edition_name، نسخهٔ 47 و مسیرهای *_local/
     ├── CHANGELOG.md                         # [Git ✅] تاریخچهٔ نسخه‌ها (`<upstream>-47.<rev>`)
-    ├── patches/                             # [Git ✅] فایل‌های پچ شماره‌گذاری‌شده (`001_...patch` تا `011_...patch`)
+    ├── patches/                             # [Git ✅] فایل‌های پچ شماره‌گذاری‌شده (`001_...patch` تا `015_...patch`)
     ├── overlay/                             # [Git ✅] ماژول‌های جدید سبک و آیکون‌های اختصاصی 47
     ├── scripts/                             # [Git ✅] اسکریپت‌های پورتابل پچ، آیکون، مانیفست، همگام‌سازی و ریلیز
     ├── upstream_local/                      # [Git ❌ ایگنور توسط **/*_local/] کش محلی سورس اصلی و deps
@@ -89,7 +89,7 @@ development/
 ```powershell
 git pull origin main
 ```
-پس از `pull`، آخرین نسخهٔ اجرایی (`development/soundcraft/SoundCraft 47 v0.21.0-47.2.exe`) خودکار جایگزین نسخهٔ قبلی شده و آمادهٔ اجراست.
+پس از `pull`، آخرین نسخهٔ اجرایی (`development/soundcraft/SoundCraft 47 v0.21.0-47.5.exe`) خودکار جایگزین نسخهٔ قبلی شده و آمادهٔ اجراست.
 
 ### ب) بیلد از سورس و تست محلی
 ```powershell

@@ -1,0 +1,305 @@
+diff --git a/crates/engine/src/cmd/transport.rs b/crates/engine/src/cmd/transport.rs
+index 7246265..6cc1a8b 100644
+--- a/crates/engine/src/cmd/transport.rs
++++ b/crates/engine/src/cmd/transport.rs
+@@ -21,6 +21,11 @@ pub fn specs() -> Vec<CommandSpec> {
+         cmd!(noundo "transport.pause", "Pause", [], None, "{}", always, |e, _| { e.transport_requests.push(TransportRequest::Pause); Ok(json!({})) }),
+         cmd!(noundo "transport.half_speed", "Half-Speed Playback", [], Some("Shift+Space"), "{}", always, |e, _| { e.transport_requests.push(TransportRequest::HalfSpeed); Ok(json!({})) }),
+         cmd!(noundo "transport.play_selection", "Play Edit", ["Edit", "Selection"], Some("Alt+["), "{}", always, |e, _| { e.transport_requests.push(TransportRequest::PlaySelection); Ok(json!({})) }),
++        cmd!(noundo "transport.set_rate", "Set Transport Rate", [], None, "{rate: f32}", always, |e, p| {
++            let rate = f64_or(p, "rate", 1.0) as f32;
++            e.transport_requests.push(TransportRequest::SetRate(rate));
++            Ok(json!({"rate": rate}))
++        }),
+         cmd!(noundo "transport.rtz", "Return to Zero", [], Some("Home"), "{}", always, |e, _| locate(e, 0)),
+         cmd!(noundo "transport.go_to_end", "Go to End", [], Some("End"), "{}", always, |e, _| { let end = e.session().content_end(); locate(e, end) }),
+         cmd!(noundo "transport.rewind", "Rewind", [], None, "{seconds?: 1}", always, |e, p| {
+diff --git a/crates/engine/src/lib.rs b/crates/engine/src/lib.rs
+index f85153e..2a4a73e 100644
+--- a/crates/engine/src/lib.rs
++++ b/crates/engine/src/lib.rs
+@@ -105,6 +105,8 @@ pub enum TransportRequest {
+     PlaySelection,
+     Pause,
+     HalfSpeed,
++    /// Set playback rate (1.0 = normal; negative = reverse; clamped by `set_speed`).
++    SetRate(f32),
+     Scrub(Samples),
+     AllNotesOff,
+ }
+diff --git a/crates/playback/src/callback.rs b/crates/playback/src/callback.rs
+index e8c81a9..6d877c8 100644
+--- a/crates/playback/src/callback.rs
++++ b/crates/playback/src/callback.rs
+@@ -1,5 +1,6 @@
++use std::sync::atomic::AtomicU32;
+ use super::{
+-    Arc, AtomicBool, AtomicU32, BLOCK, BTreeMap, Cmd, HashMap, HashSet, MAX_CHANNELS, MeterSnapshot, MixEngine, OLD_SESSIONS, Ordering,
++    Arc, AtomicBool, BLOCK, BTreeMap, Cmd, HashMap, HashSet, MAX_CHANNELS, MeterSnapshot, MixEngine, OLD_SESSIONS, Ordering,
+     OutputTrouble, Plugin, PluginEditor, PluginStateReader, PluginStates, PreparedInstance, Range, Receiver, Samples, Sender, Session, Shared,
+     SyncSender, TrackId, devices, itu_stereo_fold, main_channels, midi, record, sync_channel,
+ };
+@@ -412,9 +413,10 @@ impl AudioState {
+         self.midi_lost |= lost;
+     }
+ 
+-    /// The transport speed now, as a factor.
++    /// The transport speed now, as a factor (negative = reverse shuttle).
+     fn speed(&self) -> f64 {
+-        (f64::from(self.shared.speed.load(Ordering::Relaxed)) / 1000.0).clamp(0.1, 4.0)
++        let v = f64::from(self.shared.speed.load(Ordering::Relaxed)) / 1000.0;
++        if v < 0.0 { v.clamp(-8.0, -0.1) } else { v.clamp(0.1, 8.0) }
+     }
+ 
+     /// How far behind `pos` the playhead the player hears is: the output latency the stream
+@@ -670,7 +672,7 @@ impl AudioState {
+         self.midi_lost(lost);
+     }
+ 
+-    /// Render the next block at the session rate into `pending`.
+-    fn render_next(&mut self, quantum: usize) {
++    /// Render the next block at the session rate into `pending` (`reverse` steps backward for J shuttle).
++    fn render_next(&mut self, quantum: usize, reverse: bool) {
+         let mut n = quantum.clamp(1, BLOCK);
+         if let Some(l) = self.looped
+@@ -718,13 +720,41 @@ impl AudioState {
+         self.due_midi(n);
+         self.mix.monitor_only = !self.playing;
+         self.mix.recording = self.recording;
+-        self.mix.render(&self.session, self.pos, n, &mut self.pending);
+-        self.send_garbage();
+-        self.pending_len = n;
+-        self.publish_meters();
+-        if self.playing {
+-            self.pos += n as i64;
++        if reverse && self.playing {
++            if self.pos <= 0 {
++                self.playing = false;
++                self.end = None;
++                self.shared.playing.store(false, Ordering::Relaxed);
++                self.pos = 0;
++                self.shared.position.store(0, Ordering::Relaxed);
++                for c in &mut self.pending {
++                    c.iter_mut().for_each(|x| *x = 0.0);
++                }
++                self.pending_len = BLOCK;
++                return;
++            }
++            let back = n.min(usize::try_from(self.pos).unwrap_or(BLOCK));
++            let start = self.pos - back as i64;
++            self.mix.render(&self.session, start, back, &mut self.pending);
++            for c in &mut self.pending {
++                if let Some(sl) = c.get_mut(..back) {
++                    sl.reverse();
++                }
++            }
++            self.send_garbage();
++            self.pending_len = back;
++            self.publish_meters();
++            self.pos = start;
+             self.shared.position.store(self.pos, Ordering::Relaxed);
++        } else {
++            self.mix.render(&self.session, self.pos, n, &mut self.pending);
++            self.send_garbage();
++            self.pending_len = n;
++            self.publish_meters();
++            if self.playing {
++                self.pos += n as i64;
++                self.shared.position.store(self.pos, Ordering::Relaxed);
++            }
+         }
+     }
+ 
+@@ -756,9 +786,11 @@ impl AudioState {
+         // The speed is read once: the callback renders at the speed it keeps for the ages of
+         // the events the next one takes.
+         let speed = self.speed();
+-        let step = self.step(speed);
++        let reverse = speed < 0.0;
++        let mag = speed.abs();
++        let step = self.step(mag);
+         let callback = ((callback_frames as f64 * step).ceil() as i64).max(0);
+-        let age_speed = std::mem::replace(&mut self.midi_speed, speed);
++        let age_speed = std::mem::replace(&mut self.midi_speed, mag);
+         // A pass runs while playing and recording, and on through a transport stop until the
+         // command that ends it. One the UI has begun during playback counts from when it began,
+         // though the command that starts it is only read below.
+@@ -818,7 +850,7 @@ impl AudioState {
+         self.midi_started = false;
+         // A command may have installed a session at another sample rate: the audio is rendered
+         // at the rate that is there now, at the same speed.
+-        let step = self.step(speed);
++        let step = self.step(mag);
+         // A keyboard plays through record-enabled and input-monitored MIDI and instrument tracks.
+         let midi_live = self.midi.as_ref().is_some_and(|f| f.connected() > 0)
+             && self.session.tracks.iter().any(|t| matches!(t.kind, TrackKind::Instrument | TrackKind::Midi) && midi_thru(t));
+@@ -843,7 +875,7 @@ impl AudioState {
+                 if !self.playing && !monitoring {
+                     break;
+                 }
+-                self.render_next(quantum);
++                self.render_next(quantum, reverse);
+                 if self.pending_len == 0 {
+                     break;
+                 }
+diff --git a/crates/playback/src/lib.rs b/crates/playback/src/lib.rs
+index e803006..7a55bdb 100644
+--- a/crates/playback/src/lib.rs
++++ b/crates/playback/src/lib.rs
+@@ -39,7 +39,7 @@ use soundcraft_mix::{MAX_CHANNELS, MixEngine, PreparedInstance, StripMeter, itu_
+ use soundcraft_model::{Session, TrackId};
+ use soundcraft_time::{Range, Samples};
+ use std::collections::{BTreeMap, HashMap, HashSet};
+-use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, AtomicU64, Ordering};
++use std::sync::atomic::{AtomicBool, AtomicI32, AtomicI64, AtomicU64, Ordering};
+ use std::sync::mpsc::{Receiver, Sender, SyncSender, channel, sync_channel};
+ use std::sync::{Arc, Mutex, PoisonError};
+ 
+@@ -151,7 +151,7 @@ struct Shared {
+     position: AtomicI64,
+     playing: AtomicBool,
+     /// Speed × 1000.
+-    speed: AtomicU32,
++    speed: AtomicI32,
+     meters: Mutex<MeterSnapshot>,
+     /// What the output stream's callbacks report (see [`OutputLatency`]).
+     output_latency: OutputLatency,
+@@ -293,7 +293,7 @@ impl Player {
+         let shared = Arc::new(Shared {
+             position: AtomicI64::new(0),
+             playing: AtomicBool::new(false),
+-            speed: AtomicU32::new(1000),
++            speed: AtomicI32::new(1000),
+             meters: Mutex::new(MeterSnapshot::default()),
+             output_latency: Default::default(),
+         });
+@@ -600,7 +600,7 @@ impl Player {
+     }
+ 
+     pub fn set_speed(&self, speed: f32) {
+-        let v = if speed.is_finite() { (speed.clamp(0.1, 4.0) * 1000.0) as u32 } else { 1000 };
++        let v = if speed.is_finite() { (speed.clamp(-8.0, 8.0) * 1000.0) as i32 } else { 1000 };
+         self.shared.speed.store(v, Ordering::Relaxed);
+     }
+ 
+diff --git a/crates/playback/src/tests.rs b/crates/playback/src/tests.rs
+index e1ea094..565ae7d 100644
+--- a/crates/playback/src/tests.rs
++++ b/crates/playback/src/tests.rs
+@@ -1,5 +1,8 @@
+ use super::*;
+ 
++#[allow(non_camel_case_types)]
++type AtomicU32 = AtomicI32;
++
+ /// A stream that builds; `starts` says whether the device lets it play (it can refuse after a
+ /// reconnect).
+ struct Fake {
+@@ -2578,3 +2581,28 @@ fn a_new_pass_from_an_earlier_place_is_not_held_behind_where_the_last_one_ended(
+     let second = pass(&mut st, 0).unwrap();
+     assert!(first >= 96_000 && second < 96_000, "the second pass is recorded where it was played: {first} then {second}");
+ }
++
++#[test]
++fn shuttle_callback_supports_8x_forward_and_signed_reverse_playback() {
++    let (mut st, tx, ..) = keyboard_session();
++    tx.send(Cmd::Play { from: 48_000, end: None, looped: None }).unwrap();
++    let mut out = vec![0.0f32; 256 * 2];
++
++    // 8x forward moves playhead 8 * 256 = 2048 frames (clamped at 8x, not 4x).
++    st.shared.speed.store(8000, Ordering::Relaxed);
++    st.fill(&mut out, 2);
++    let after_8x = st.shared.position.load(Ordering::Relaxed);
++    assert!(after_8x >= 48_000 + 2048, "expected >= {} at 8x, got {after_8x}", 48_000 + 2048);
++
++    // -2x reverse moves playhead backward toward zero and stops cleanly at 0.
++    st.shared.speed.store(-2000, Ordering::Relaxed);
++    st.fill(&mut out, 2);
++    let after_rev = st.shared.position.load(Ordering::Relaxed);
++    assert!(after_rev < after_8x, "reverse shuttle must decrement playhead: {after_8x} -> {after_rev}");
++
++    tx.send(Cmd::Locate(100)).unwrap();
++    st.shared.speed.store(-4000, Ordering::Relaxed);
++    st.fill(&mut out, 2);
++    assert_eq!(st.shared.position.load(Ordering::Relaxed), 0);
++    assert!(!st.shared.playing.load(Ordering::Relaxed));
++}
+diff --git a/crates/ui-egui/src/app.rs b/crates/ui-egui/src/app.rs
+index 0709e57..85e0885 100644
+--- a/crates/ui-egui/src/app.rs
++++ b/crates/ui-egui/src/app.rs
+@@ -69,6 +69,7 @@ impl SoundApp {
+             main_meter: MeterDisplay::default(),
+             meter_snapshot: soundcraft_playback::MeterSnapshot::default(),
+             gesture: None,
++            shuttle: crate::custom_shuttle::ShuttleState::default(),
+             edit_layout: edit_window::EditLayout::default(),
+             midi: midi_editor::MidiEditorState::default(),
+             ops: ops_windows::OpsState::default(),
+diff --git a/crates/ui-egui/src/app/playback.rs b/crates/ui-egui/src/app/playback.rs
+index 28935b3..3540539 100644
+--- a/crates/ui-egui/src/app/playback.rs
++++ b/crates/ui-egui/src/app/playback.rs
+@@ -524,6 +524,11 @@ impl SoundApp {
+                     }
+                     self.play_from_selection();
+                 }
++                TransportRequest::SetRate(rate) => {
++                    if let Some(p) = &self.player {
++                        p.set_speed(rate);
++                    }
++                }
+                 TransportRequest::Scrub(at) => self.engine.transport.position = at,
+                 TransportRequest::AllNotesOff => {}
+             }
+diff --git a/crates/ui-egui/src/lib.rs b/crates/ui-egui/src/lib.rs
+index 804858c..5e7cb67 100644
+--- a/crates/ui-egui/src/lib.rs
++++ b/crates/ui-egui/src/lib.rs
+@@ -62,6 +62,7 @@ pub use panels::extra_windows;
+ pub use panels::midi_editor;
+ pub use panels::sampler_window;
+ pub use panels::score_editor;
++pub mod custom_shuttle;
+ pub use panels::video_window;
+ pub use panels::windows;
+ 
+@@ -462,6 +463,7 @@ pub struct SoundApp {
+     /// peaks since the previous take. The only reader of the player's meters; windows read this.
+     pub(crate) meter_snapshot: soundcraft_playback::MeterSnapshot,
+     pub gesture: Option<Gesture>,
++    pub shuttle: crate::custom_shuttle::ShuttleState,
+     pub edit_layout: edit_window::EditLayout,
+     pub midi: midi_editor::MidiEditorState,
+     pub ops: ops_windows::OpsState,
+diff --git a/crates/ui-egui/src/shortcuts.rs b/crates/ui-egui/src/shortcuts.rs
+index af675a0..625ac7a 100644
+--- a/crates/ui-egui/src/shortcuts.rs
++++ b/crates/ui-egui/src/shortcuts.rs
+@@ -107,6 +107,15 @@ pub fn handle(app: &mut SoundApp, ctx: &egui::Context) {
+         if fixed(app, key, mods, mac) {
+             continue;
+         }
++        // J/K/L shuttle transport controls (plain keys only): L forward, J reverse, K stop.
++        if !mods.command && !mods.alt && !mods.ctrl && !mods.shift
++            && matches!(key, Key::J | Key::K | Key::L)
++        {
++            let k_held = ctx.input(|i| i.key_down(Key::K));
++            if crate::custom_shuttle::handle_shuttle_key(app, key, k_held, app.uptime) {
++                continue;
++            }
++        }
+         if !registered(app, key, mods, mac)
+             && let Some(base) = shifted_symbol_base(key, physical, mods)
+         {
+@@ -467,8 +476,8 @@ fn commands_focus(app: &mut SoundApp, key: Key, shift: bool) -> bool {
+             move_selection_track(app, 1);
+             return true;
+         }
+-        Key::L | Key::Quote => {
+-            tab_clip(app, key == Key::L);
++        Key::Quote => {
++            tab_clip(app, false);
+             return true;
+         }
+         Key::E => {

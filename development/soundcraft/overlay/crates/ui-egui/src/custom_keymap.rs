@@ -22,6 +22,8 @@ pub const USER_PROFILE_DEFAULTS: &[(&str, Option<&str>)] = &[
     ("edit.remove_gaps", Some("Shift+G")),
     ("edit.set_export_range", Some("P")),
     ("window.mix_separate", Some("Cmd+Shift+=")),
+    ("clip.gain_nudge_up", Some("]")),
+    ("clip.gain_nudge_down", Some("[")),
 ];
 
 /// Persisted user shortcut overrides (`ui.json`, backwards-compatible via `#[serde(default)]`).
@@ -529,5 +531,46 @@ mod tests {
         assert_eq!(format_chord(Key::Plus, Some(Key::Equals), ctrl_shift, false).as_deref(), Some("Cmd+Shift+="));
         assert_eq!(format_chord(Key::M, None, Modifiers { ctrl: true, command: true, ..Modifiers::NONE }, false).as_deref(), Some("Cmd+M"));
         assert_eq!(format_chord(Key::P, None, Modifiers::NONE, false).as_deref(), Some("P"));
+        assert_eq!(format_chord(Key::CloseBracket, None, Modifiers::NONE, false).as_deref(), Some("]"));
+        assert_eq!(format_chord(Key::OpenBracket, None, Modifiers::NONE, false).as_deref(), Some("["));
+    }
+
+    #[test]
+    fn custom_keymap_bracket_clip_gain_nudge_follows_premiere_and_overrides_official_default() {
+        assert_eq!(official_shortcut("clip.gain_nudge_up"), Some("Ctrl+Shift+Up"));
+        assert_eq!(official_shortcut("clip.gain_nudge_down"), Some("Ctrl+Shift+Down"));
+
+        let ctx = egui::Context::default();
+        ctx.set_os(egui::os::OperatingSystem::Windows);
+        let mut app = SoundApp::new(soundcraft_engine::demo::demo_engine(), None, Services::default());
+        app.ui.shortcut_overrides.ensure_seeded();
+        assert_eq!(effective_shortcut(&app, "clip.gain_nudge_up").as_deref(), Some("]"));
+        assert_eq!(effective_shortcut(&app, "clip.gain_nudge_down").as_deref(), Some("["));
+
+        let kick = app.engine.session().track_by_name("Kick").unwrap().clips()[0].id;
+        app.run("edit.select", json!({"clips": [kick.0]})).unwrap();
+        let gain = |app: &SoundApp| app.engine.session().find_clip(kick).unwrap().1.gain_db;
+
+        // Works even in Commands Focus mode, beating Pro Tools' bare `[` and `]` play chords.
+        app.run("options.keyboard_focus", json!({"focus": "commands"})).unwrap();
+        app.engine.transport_requests.clear();
+        press(&ctx, &mut app, Key::CloseBracket, None, Modifiers::NONE);
+        assert_eq!(gain(&app), 1.0);
+        assert!(app.engine.transport_requests.is_empty(), "custom `]` must not trigger edit.play_timeline");
+
+        press(&ctx, &mut app, Key::OpenBracket, None, Modifiers::NONE);
+        press(&ctx, &mut app, Key::OpenBracket, None, Modifiers::NONE);
+        assert_eq!(gain(&app), -1.0);
+        assert!(app.engine.transport_requests.is_empty(), "custom `[` must not trigger transport.play_selection");
+
+        // While overridden, the old hardcoded Ctrl+Shift+Up/Down no longer fires.
+        let ctrl_shift = Modifiers { ctrl: true, command: true, shift: true, ..Modifiers::NONE };
+        press(&ctx, &mut app, Key::ArrowUp, None, ctrl_shift);
+        assert_eq!(gain(&app), -1.0, "old Ctrl+Shift+Up must stay disabled while overridden");
+
+        // Resetting back to official restores Ctrl+Shift+Up cleanly.
+        app.ui.shortcut_overrides.reset_one("clip.gain_nudge_up");
+        press(&ctx, &mut app, Key::ArrowUp, None, ctrl_shift);
+        assert_eq!(gain(&app), 0.0, "resetting restores Ctrl+Shift+Up");
     }
 }

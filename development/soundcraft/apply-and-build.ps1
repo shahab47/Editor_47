@@ -225,11 +225,11 @@ try {
         Write-Host ""
         Write-Host "--- Running custom workflow & UI tests ---" -ForegroundColor White
         if ($Offline) {
-            & cargo test --offline -p soundcraft-engine --lib custom_workflow
+            & cargo test --offline -p soundcraft-engine --lib custom_
         } else {
-            & cargo test -p soundcraft-engine --lib custom_workflow
+            & cargo test -p soundcraft-engine --lib custom_
         }
-        if ($LASTEXITCODE -ne 0) { throw "soundcraft-engine custom_workflow tests failed." }
+        if ($LASTEXITCODE -ne 0) { throw "soundcraft-engine custom tests failed." }
 
         # Compile soundcraft-ui-egui test binary, ensure ComCtl v6 manifest on Windows GNU, then execute
         $uiTestJson = if ($Offline) {

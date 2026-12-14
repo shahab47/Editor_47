@@ -1,0 +1,27 @@
+diff --git a/crates/ui-egui/src/lib.rs b/crates/ui-egui/src/lib.rs
+index 804858c..59f27bb 100644
+--- a/crates/ui-egui/src/lib.rs
++++ b/crates/ui-egui/src/lib.rs
+@@ -77,6 +77,7 @@ mod exit_hook_tests;
+ #[cfg(test)]
+ use app::{automation_step_due, editor_changes, editor_states_due, failed_plugin_status};
+ pub use channel_titles::{os_title, os_title_with_section};
++pub mod custom_waveform_zoom_handle;
+ pub use services::Services;
+ pub use state::{DragSource, MainWindow};
+ 
+diff --git a/crates/ui-egui/src/toolbar.rs b/crates/ui-egui/src/toolbar.rs
+index 60d2c74..c36a41b 100644
+--- a/crates/ui-egui/src/toolbar.rs
++++ b/crates/ui-egui/src/toolbar.rs
+@@ -146,9 +146,7 @@ fn zoom_group(app: &mut SoundApp, ui: &mut Ui) {
+                 if icon_button(ui, vec2(28.0, 22.0), "minus", false, "Zoom out (Cmd+[)").clicked() {
+                     let _ = app.run("view.zoom_out", json!({}));
+                 }
+-                if icon_button(ui, vec2(30.0, 22.0), "wave", false, "Waveform zoom in (Cmd+Alt+])").clicked() {
+-                    let _ = app.run("view.waveform_zoom", json!({"factor": 2.0}));
+-                }
++                crate::custom_waveform_zoom_handle::show(app, ui);
+                 if icon_button(ui, vec2(28.0, 22.0), "plus", false, "Zoom in (Cmd+])").clicked() {
+                     let _ = app.run("view.zoom_in", json!({}));
+                 }

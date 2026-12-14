@@ -1,0 +1,71 @@
+diff --git a/crates/ui-egui/src/edit_window.rs b/crates/ui-egui/src/edit_window.rs
+index 4c2c1a0..699d16e 100644
+--- a/crates/ui-egui/src/edit_window.rs
++++ b/crates/ui-egui/src/edit_window.rs
+@@ -29,6 +29,7 @@ mod universe;
+ #[cfg(test)]
+ use automation::automation_id;
+ pub(crate) use clips::draw_clip_labels;
++mod custom_clip_gain_line;
+ pub use clips::strip_silence_stroke;
+ #[cfg(test)]
+ use clips::{
+diff --git a/crates/ui-egui/src/edit_window/clips.rs b/crates/ui-egui/src/edit_window/clips.rs
+index 20dff00..9d90fe1 100644
+--- a/crates/ui-egui/src/edit_window/clips.rs
++++ b/crates/ui-egui/src/edit_window/clips.rs
+@@ -367,7 +367,7 @@ fn draw_gain_line(cl: &ClipLane<'_>, clip: &Clip, g: &ClipGeom<'_>) {
+     let ClipLane { painter, s, track, tl, lane, .. } = *cl;
+     let ClipGeom { body_r, dim, .. } = *g;
+     // Clip gain line, drawn from the same points its hit-test uses.
+-    let show_gain = s.edit.flag("view.clip.gain_line") && (!clip.gain_env.is_empty() || clip.gain_db.abs() > 0.01 || track.view == "clip_gain");
++    let show_gain = super::custom_clip_gain_line::show_gain_line(s, track, clip);
+     if show_gain && body_r.height() > 12.0 {
+         let col = Color32::from_rgba_unmultiplied(255, 255, 255, 170);
+         let pts = super::gain_line::line_points(s, tl, clip, body_r);
+diff --git a/crates/ui-egui/src/edit_window/gain_line.rs b/crates/ui-egui/src/edit_window/gain_line.rs
+index 041801c..a36f01f 100644
+--- a/crates/ui-egui/src/edit_window/gain_line.rs
++++ b/crates/ui-egui/src/edit_window/gain_line.rs
+@@ -59,7 +59,7 @@ fn drawn_y(pts: &[Pos2], x: f32) -> Option<f32> {
+ 
+ /// Whether `track`'s lane edits the gain line: the Clip Gain view, with View › Clip › Clip Gain Line on.
+ pub(super) fn editable(s: &Session, track: &Track) -> bool {
+-    track.view == "clip_gain" && s.edit.flag("view.clip.gain_line")
++    super::custom_clip_gain_line::is_editable(s, track)
+ }
+ 
+ /// The lane a gain-line press lands in.
+diff --git a/crates/ui-egui/src/edit_window/overlay.rs b/crates/ui-egui/src/edit_window/overlay.rs
+index 3dc7216..c1a8ac0 100644
+--- a/crates/ui-egui/src/edit_window/overlay.rs
++++ b/crates/ui-egui/src/edit_window/overlay.rs
+@@ -136,4 +136,5 @@ pub(super) fn overlay(app: &mut SoundApp, ui: &mut Ui, tl: Rect, area: Rect) {
+     } else if matches!(app.gesture, Some(Gesture::FadeCurve { .. })) {
+         ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeVertical);
+     }
++    super::custom_clip_gain_line::draw_drag_feedback(app, ui.ctx());
+ }
+diff --git a/crates/ui-egui/src/edit_window/tests.rs b/crates/ui-egui/src/edit_window/tests.rs
+index 91d9214..18ee42a 100644
+--- a/crates/ui-egui/src/edit_window/tests.rs
++++ b/crates/ui-egui/src/edit_window/tests.rs
+@@ -2836,11 +2836,16 @@ fn a_trim_drag_draws_no_gain_line_past_the_previewed_edge() {
+     let end = clip_x(&h, preview.end());
+     let gain = Color32::from_rgba_unmultiplied(255, 255, 255, 170);
+     let r = row(&h, 0);
++    let a_max_x = clip_x(&h, old_a.end()) - 1.0;
+     let mut drawn = 0;
+     for c in &h.output().shapes {
+         let ours = match &c.shape {
+-            Shape::Circle(k) => k.fill == gain && r.contains(k.center),
+-            Shape::Path(p) => p.stroke.color == egui::epaint::ColorMode::Solid(gain) && p.points.iter().any(|q| r.contains(*q)),
++            Shape::Circle(k) => k.fill == gain && r.contains(k.center) && k.center.x < a_max_x,
++            Shape::Path(p) => {
++                p.stroke.color == egui::epaint::ColorMode::Solid(gain)
++                    && p.points.iter().any(|q| r.contains(*q))
++                    && p.points.first().is_some_and(|q| q.x < a_max_x)
++            }
+             _ => false,
+         };
+         if ours {

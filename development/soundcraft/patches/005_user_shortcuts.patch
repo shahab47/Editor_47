@@ -1,12 +1,14 @@
 diff --git a/crates/ui-egui/src/app.rs b/crates/ui-egui/src/app.rs
-index 0709e57..ee9f998 100644
+index 0709e57..4c43acd 100644
 --- a/crates/ui-egui/src/app.rs
 +++ b/crates/ui-egui/src/app.rs
-@@ -186,6 +186,7 @@ impl SoundApp {
+@@ -186,6 +186,9 @@ impl SoundApp {
      pub fn logic(&mut self, ctx: &egui::Context) {
          let _language = crate::localization::enter(self.ui.language);
          self.ui.undo_levels = self.ui.undo_levels.clamp(1, 64);
-+        self.ui.shortcut_overrides.ensure_seeded();
++        if self.ui.shortcut_overrides.ensure_seeded() {
++            self.recent_changed = true;
++        }
          self.engine.set_history_limit(self.ui.undo_levels);
          // A saved state (a hand-edited `ui.json`) can hold more than the menu keeps: keep the newest
          // (the list is newest first) and have the host save the corrected list.
@@ -100,7 +102,7 @@ index 6bbab63..6b4dffa 100644
  
  /// Clip Effects: per-clip EQ, dynamics and gain (stored as `clip_fx.<clip>.*` values).
 diff --git a/crates/ui-egui/src/shortcuts.rs b/crates/ui-egui/src/shortcuts.rs
-index af675a0..236a6ab 100644
+index af675a0..7f9ced2 100644
 --- a/crates/ui-egui/src/shortcuts.rs
 +++ b/crates/ui-egui/src/shortcuts.rs
 @@ -42,7 +42,7 @@ pub fn parse(s: &str) -> Option<(Modifiers, Key)> {
@@ -161,3 +163,18 @@ index af675a0..236a6ab 100644
      let shifted = matches!(key, Key::Questionmark | Key::Pipe | Key::OpenCurlyBracket | Key::CloseCurlyBracket | Key::Colon | Key::Plus);
      physical.filter(|p| {
          mods.shift
+@@ -300,8 +309,12 @@ fn fixed_more(app: &mut SoundApp, key: Key, m: Modifiers, mac: bool) -> bool {
+         // Ctrl+Shift+Up/Down nudge clip gain off macOS too (the registry's Ctrl is the Mac Control key).
+         Key::ArrowUp | Key::ArrowDown if !mac && m.ctrl && m.shift && !m.alt => {
+             let id = if key == Key::ArrowUp { "clip.gain_nudge_up" } else { "clip.gain_nudge_down" };
+-            let _ = app.run(id, json!({}));
+-            true
++            if !app.ui.shortcut_overrides.is_overridden(id) {
++                let _ = app.run(id, json!({}));
++                true
++            } else {
++                false
++            }
+         }
+         // With an edit selection (a selected clip makes one), Left/Right centre the Edit window on its start/end.
+         // Over the piano roll the arrows move its notes instead.

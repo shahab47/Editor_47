@@ -1,0 +1,271 @@
+diff --git a/crates/engine/src/cmd.rs b/crates/engine/src/cmd.rs
+index b9c8316..fcaaff8 100644
+--- a/crates/engine/src/cmd.rs
++++ b/crates/engine/src/cmd.rs
+@@ -9,6 +9,7 @@ use std::sync::OnceLock;
+ mod aaf;
+ mod audio_midi;
+ mod audiosuite;
++pub(crate) mod custom_clip_gain;
+ mod auto_rename;
+ mod clap;
+ mod clip;
+diff --git a/crates/engine/src/cmd/clip.rs b/crates/engine/src/cmd/clip.rs
+index 2773656..767d1b4 100644
+--- a/crates/engine/src/cmd/clip.rs
++++ b/crates/engine/src/cmd/clip.rs
+@@ -96,8 +96,8 @@ pub fn specs() -> Vec<CommandSpec> {
+             always,
+             gain_point_remove
+         ),
+-        cmd!("clip.gain_nudge_up", "Nudge Clip Gain Up", [], Some("Ctrl+Shift+Up"), "{clips?}", has_selection, |e, p| nudge_gain(e, p, 1.0)),
+-        cmd!("clip.gain_nudge_down", "Nudge Clip Gain Down", [], Some("Ctrl+Shift+Down"), "{clips?}", has_selection, |e, p| nudge_gain(e, p, -1.0)),
++        cmd!("clip.gain_nudge_up", "Nudge Clip Gain Up", [], Some("Ctrl+Shift+Up"), "{clips?, db?}", has_selection, |e, p| nudge_gain(e, p, 1.0)),
++        cmd!("clip.gain_nudge_down", "Nudge Clip Gain Down", [], Some("Ctrl+Shift+Down"), "{clips?, db?}", has_selection, |e, p| nudge_gain(e, p, -1.0)),
+         cmd!("clip.gain_render", "Render", ["Clip", "Clip Gain"], None, "{clips?}", has_selection, |e, p| {
+             let ids = clip_ids_param(e, p);
+             let mut n = 0;
+@@ -481,9 +481,11 @@ fn gain_point_remove(e: &mut Engine, p: &Value) -> Result<Value> {
+     Ok(json!({"clips": ids.len()}))
+ }
+ 
+-fn nudge_gain(e: &mut Engine, p: &Value, db: f64) -> Result<Value> {
++fn nudge_gain(e: &mut Engine, p: &Value, sign: f64) -> Result<Value> {
++    let cmd = if sign >= 0.0 { "clip.gain_nudge_up" } else { "clip.gain_nudge_down" };
++    let step = super::custom_clip_gain::nudge_step_param(cmd, p)?;
+     let clips = clip_ids_param(e, p);
+-    gain(e, &json!({"clips": clips, "delta_db": db}))
++    gain(e, &json!({"clips": clips, "delta_db": sign.signum() * step}))
+ }
+ 
+ /// Sync point 0 is "none" (edit_window only draws one when > 0).
+diff --git a/crates/engine/src/cmd/view_more.rs b/crates/engine/src/cmd/view_more.rs
+index 1eae739..ec726ad 100644
+--- a/crates/engine/src/cmd/view_more.rs
++++ b/crates/engine/src/cmd/view_more.rs
+@@ -146,7 +146,15 @@ pub fn specs() -> Vec<CommandSpec> {
+         flag!("view.clip_overwrite_indicator", "Overwrite Indicator", ["View", "Clip"], "view.clip.overwrite_indicator"),
+         flag!("view.clip_copy_move_indicators", "Copy/Move Indicators", ["View", "Clip"], "view.clip.copy_move_indicators"),
+         flag!("view.clip_gain_line", "Clip Gain Line", ["View", "Clip"], "view.clip.gain_line"),
+-        flag!("view.clip_gain_info", "Clip Gain Info", ["View", "Clip"], "view.clip.gain_info"),
++        cmd!(
++            noundo "view.clip_gain_info",
++            "Clip Gain Info",
++            ["View", "Clip"],
++            None,
++            "{value?: bool} (toggles when omitted)",
++            always,
++            super::custom_clip_gain::toggle_gain_info
++        ),
+         flag!("view.clip_effects_status", "Clip Effects Status", ["View", "Clip"], "view.clip.effects_status"),
+         flag!("view.clip_ara_note_overlay", "ARA Note Overlay", ["View", "Clip"], "view.clip.ara_note_overlay"),
+         radio!("view.clip_time_current", "Current Time", ["View", "Clip"], "view.clip.time.current", CLIP_TIME),
+diff --git a/crates/engine/src/lib.rs b/crates/engine/src/lib.rs
+index f85153e..dca1cf4 100644
+--- a/crates/engine/src/lib.rs
++++ b/crates/engine/src/lib.rs
+@@ -258,6 +258,7 @@ impl Engine {
+     pub fn new(mut session: Session) -> Self {
+         install_panic_hook();
+         no_input::upgrade_legacy_inputs(&mut session);
++        cmd::custom_clip_gain::ensure_default_gain_info(&mut session);
+         let doc = Arc::new(session);
+         Engine {
+             saved: Arc::clone(&doc),
+@@ -336,6 +337,7 @@ impl Engine {
+     /// input" existed is upgraded ([`no_input::upgrade_legacy_inputs`]).
+     pub fn replace_session(&mut self, mut s: Session) {
+         no_input::upgrade_legacy_inputs(&mut s);
++        cmd::custom_clip_gain::ensure_default_gain_info(&mut s);
+         self.transport = TransportStatus { position: s.edit.selection.start.max(0), ..TransportStatus::default() };
+         self.transport_requests.clear();
+         self.transport_requests.push(TransportRequest::ResetSession);
+diff --git a/crates/ui-egui/src/app.rs b/crates/ui-egui/src/app.rs
+index 0709e57..55a99e2 100644
+--- a/crates/ui-egui/src/app.rs
++++ b/crates/ui-egui/src/app.rs
+@@ -193,6 +193,7 @@ impl SoundApp {
+             self.ui.recent_sessions.truncate(crate::dialogs::recent::MAX_RECENT);
+             self.recent_changed = true;
+         }
++        self.ui.clip_gain_nudge_db = crate::custom_clip_gain::clamp_nudge_db(self.ui.clip_gain_nudge_db);
+         // Fonts set now take effect next frame, so draw only from the frame after.
+         if !self.fonts_ready {
+             if self.fonts_installed {
+diff --git a/crates/ui-egui/src/app/commands.rs b/crates/ui-egui/src/app/commands.rs
+index e5fbb6c..c46fb10 100644
+--- a/crates/ui-egui/src/app/commands.rs
++++ b/crates/ui-egui/src/app/commands.rs
+@@ -14,6 +14,7 @@ impl SoundApp {
+             // Third-party plugins keep state the session can't see: store it first.
+             self.capture_plugin_states();
+         }
++        let params = crate::custom_clip_gain::inject_nudge_step(self, id, params);
+         let replacing = matches!(id, "session.new" | "session.open" | "session.close" | "session.revert");
+         match self.engine.execute(id, &params) {
+             Ok(v) => {
+diff --git a/crates/ui-egui/src/lib.rs b/crates/ui-egui/src/lib.rs
+index 804858c..b7b5fd3 100644
+--- a/crates/ui-egui/src/lib.rs
++++ b/crates/ui-egui/src/lib.rs
+@@ -53,6 +53,7 @@ use soundcraft_time::{Range, Samples};
+ use std::collections::{HashMap, VecDeque};
+ use std::sync::mpsc::Receiver;
+ 
++pub mod custom_clip_gain;
+ pub use control::ControlRequest;
+ pub use dialogs::ops_windows;
+ use dialogs::recent;
+@@ -173,6 +174,9 @@ pub struct UiState {
+     pub show_beat_detective: bool,
+     pub show_tempo_ops: bool,
+     pub show_time_ops: bool,
++    /// Step size (dB) used by `clip.gain_nudge_up` / `clip.gain_nudge_down` (Preferences › Editing).
++    #[serde(default = "crate::custom_clip_gain::default_nudge_db")]
++    pub clip_gain_nudge_db: f32,
+     pub show_midi_ops: bool,
+     pub show_rtp: bool,
+     pub show_score: bool,
+@@ -251,6 +255,7 @@ impl Default for UiState {
+             show_beat_detective: false,
+             show_tempo_ops: false,
+             show_time_ops: false,
++            clip_gain_nudge_db: crate::custom_clip_gain::default_nudge_db(),
+             show_midi_ops: false,
+             show_rtp: false,
+             show_score: false,
+diff --git a/crates/ui-egui/src/menus.rs b/crates/ui-egui/src/menus.rs
+index 2202f27..7f6e3dc 100644
+--- a/crates/ui-egui/src/menus.rs
++++ b/crates/ui-egui/src/menus.rs
+@@ -79,6 +79,7 @@ pub const UI_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
+     ("view.mix_section", "Mix Window View", "", None),
+     ("view.scroll_into_view", "Scroll Into View", "", None),
+     ("ui.new_tracks_dialog", "New Tracks…", "", None),
++    ("ui.clip_gain_nudge", "Clip Gain Nudge Value", "", None),
+     ("ui.bounce_dialog", "Bounce Mix…", "", None),
+     ("ui.set", "Set UI State", "", None),
+     ("ui.language", "Language", "", None),
+@@ -905,6 +906,7 @@ pub fn run_ui_command(app: &mut SoundApp, id: &str, p: &Value) -> Option<Result<
+             }
+             json!({"levels": app.ui.undo_levels})
+         }
++        "ui.clip_gain_nudge" => return Some(crate::custom_clip_gain::run_nudge_command(app, p)),
+         "ui.sends_default" => {
+             // No `level` reads the value back; a `level` that is not a string is an error, so
+             // `{"level": 0}` cannot look like it set 0 dB while changing nothing.
+@@ -936,6 +938,7 @@ pub fn run_ui_command(app: &mut SoundApp, id: &str, p: &Value) -> Option<Result<
+                         app.ui = ns;
+                         app.ui.undo_levels = app.ui.undo_levels.clamp(1, 64);
+                         app.engine.set_history_limit(app.ui.undo_levels);
++                        app.ui.clip_gain_nudge_db = crate::custom_clip_gain::clamp_nudge_db(app.ui.clip_gain_nudge_db);
+                         // The list is newest first, so this keeps the newest, as `recent::note` does.
+                         app.ui.recent_sessions.truncate(crate::dialogs::recent::MAX_RECENT);
+                         if closed_preferences {
+diff --git a/crates/ui-egui/src/preferences.rs b/crates/ui-egui/src/preferences.rs
+index 6f9be5e..104b140 100644
+--- a/crates/ui-egui/src/preferences.rs
++++ b/crates/ui-egui/src/preferences.rs
+@@ -178,10 +178,12 @@ struct PreferencesDraft {
+     reduce_visual_effects: ReduceVisualEffects,
+     undo_levels: usize,
+     sends_default: SendsDefault,
++    clip_gain_nudge_db: f32,
+     theme_edited: bool,
+     reduce_visual_effects_edited: bool,
+     undo_levels_edited: bool,
+     sends_default_edited: bool,
++    clip_gain_nudge_db_edited: bool,
+ }
+ 
+ impl PreferencesDraft {
+@@ -192,10 +194,12 @@ impl PreferencesDraft {
+             reduce_visual_effects: app.ui.reduce_visual_effects,
+             undo_levels: app.ui.undo_levels,
+             sends_default: app.ui.sends_default,
++            clip_gain_nudge_db: crate::custom_clip_gain::clamp_nudge_db(app.ui.clip_gain_nudge_db),
+             theme_edited: false,
+             reduce_visual_effects_edited: false,
+             undo_levels_edited: false,
+             sends_default_edited: false,
++            clip_gain_nudge_db_edited: false,
+         }
+     }
+ 
+@@ -213,6 +217,9 @@ impl PreferencesDraft {
+         if !self.sends_default_edited {
+             self.sends_default = app.ui.sends_default;
+         }
++        if !self.clip_gain_nudge_db_edited {
++            self.clip_gain_nudge_db = crate::custom_clip_gain::clamp_nudge_db(app.ui.clip_gain_nudge_db);
++        }
+     }
+ 
+     /// Remembers which values the user changed during the current UI frame.
+@@ -221,6 +228,7 @@ impl PreferencesDraft {
+         self.reduce_visual_effects_edited |= self.reduce_visual_effects != before.reduce_visual_effects;
+         self.undo_levels_edited |= self.undo_levels != before.undo_levels;
+         self.sends_default_edited |= self.sends_default != before.sends_default;
++        self.clip_gain_nudge_db_edited |= (self.clip_gain_nudge_db - before.clip_gain_nudge_db).abs() > f32::EPSILON;
+     }
+ }
+ 
+@@ -254,6 +262,7 @@ enum Control {
+     ReduceVisualEffects,
+     UndoLevels,
+     SendsDefault,
++    ClipGainNudge,
+ }
+ 
+ impl Control {
+@@ -270,6 +279,7 @@ impl Control {
+             Self::ReduceVisualEffects => "Reduce Visual Effects",
+             Self::UndoLevels => "Levels of Undo",
+             Self::SendsDefault => "Sends Default to",
++            Self::ClipGainNudge => "Clip Gain Nudge Value",
+         }
+     }
+ 
+@@ -290,6 +300,7 @@ impl Control {
+                 let levels = SendsDefault::ALL.map(|level| both(level.label())).join(" ");
+                 format!("{} {levels}", both(self.label()))
+             }
++            Self::ClipGainNudge => format!("{} dB", both(self.label())),
+             _ => both(self.label()),
+         }
+     }
+@@ -446,7 +457,7 @@ const EDITING: &[Section] = &[
+             Control::Check("Send Fully Overlapped Clips to a Playlist While Recording"),
+             Control::Check("Tab Respects Breakpoints in Automation Lanes"),
+             Control::Check("Double-Click Selects Automation Breakpoints"),
+-            Control::Value("Clip Gain Nudge Value", "0.5 dB"),
++            Control::ClipGainNudge,
+             Control::Choice("Number Keys 1–5 Control", "Zoom Presets"),
+             Control::Choice("Double-Clicking an Audio Clip Opens", "Name Dialog"),
+         ],
+@@ -898,6 +909,7 @@ pub fn show(app: &mut SoundApp, ctx: &egui::Context) {
+             let _ = app.run("ui.reduce_visual_effects", json!({"mode": draft.reduce_visual_effects.id()}));
+             let _ = app.run("ui.undo_levels", json!({"levels": draft.undo_levels}));
+             let _ = app.run("ui.sends_default", json!({"level": draft.sends_default.id()}));
++            let _ = app.run("ui.clip_gain_nudge", json!({"db": draft.clip_gain_nudge_db}));
+             open = false;
+             app.preferences.discard_draft();
+         }
+@@ -1127,6 +1139,17 @@ fn control_ui(ui: &mut egui::Ui, page: PreferencesPage, section: &str, index: us
+                 ui.add(egui::DragValue::new(&mut draft.undo_levels).range(1..=64));
+             });
+         }
++        Control::ClipGainNudge => {
++            ui.horizontal(|ui| {
++                let caption = ui.label(label("Clip Gain Nudge Value"));
++                let dv = egui::DragValue::new(&mut draft.clip_gain_nudge_db)
++                    .range(crate::custom_clip_gain::MIN_NUDGE_DB..=crate::custom_clip_gain::MAX_NUDGE_DB)
++                    .speed(0.1)
++                    .max_decimals(2)
++                    .suffix(" dB");
++                ui.add(dv).labelled_by(caption.id);
++            });
++        }
+         Control::SendsDefault => {
+             egui::ComboBox::new(id, label("Sends Default to")).selected_text(crate::localization::text(draft.sends_default.label())).show_ui(
+                 ui,

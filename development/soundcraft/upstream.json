@@ -2,10 +2,10 @@
   "schema_version": "1.1",
   "app_name": "soundcraft",
   "edition_name": "SoundCraft 47",
-  "soundcraft47_version": "0.21.0-47.2",
+  "soundcraft47_version": "0.21.0-47.5",
   "versioning_scheme": "<upstream_semver>-47.<patch_revision> (Git tag: soundcraft-v<upstream_semver>-47.<patch_revision>; binary: SoundCraft 47 v<upstream_semver>-47.<patch_revision>.exe)",
   "binary_policy": {
-    "location": "development/soundcraft/SoundCraft 47 v0.21.0-47.2.exe",
+    "location": "development/soundcraft/SoundCraft 47 v0.21.0-47.5.exe",
     "exact_name_pattern": "<edition_name> v<soundcraft47_version>.exe",
     "single_latest_only": true,
     "delete_older_on_upgrade": true,
@@ -23,14 +23,19 @@
   "local_cargo_target_dir": "cargo_target_local",
   "overlay_dir": "overlay",
   "overlay_files": [
+    "crates/engine/src/cmd/custom_clip_gain.rs",
     "crates/engine/src/cmd/custom_workflow.rs",
+    "crates/ui-egui/src/custom_clip_gain.rs",
     "crates/ui-egui/src/custom_export.rs",
     "crates/ui-egui/src/custom_keymap.rs",
     "crates/ui-egui/src/custom_plugin_editor.rs",
     "crates/ui-egui/src/custom_ruler_zoom.rs",
     "crates/ui-egui/src/custom_shortcuts.rs",
     "crates/ui-egui/src/custom_waveform_hd.rs",
+    "crates/ui-egui/src/custom_shuttle.rs",
+    "crates/ui-egui/src/custom_waveform_zoom_handle.rs",
     "crates/ui-egui/src/custom_windows.rs",
+    "crates/ui-egui/src/edit_window/custom_clip_gain_line.rs",
     "crates/ui-egui/src/edit_window/custom_rulers.rs",
     "crates/ui-egui/src/edit_window/custom_snap.rs",
     "crates/ui-egui/src/mix_window/custom_insert_drag.rs",
@@ -106,7 +111,7 @@
     },
     {
       "file": "patches/005_user_shortcuts.patch",
-      "purpose": "Non-hardcoded user shortcut overrides layer persisted in ui.json (shortcut_overrides) with live click-to-rebind editor in Setup > Keyboard Shortcuts, seeding personal default bindings (A, Shift+A, Shift+G, P, Ctrl+M, Ctrl+Shift+M, Ctrl+Shift+=) without touching upstream defaults.",
+      "purpose": "Non-hardcoded user shortcut overrides layer persisted in ui.json (shortcut_overrides) with live click-to-rebind editor in Setup > Keyboard Shortcuts, seeding personal default bindings (A, Shift+A, Shift+G, P, Ctrl+M, Ctrl+Shift+M, Ctrl+Shift+=, ] and [ for Premiere-style clip gain nudge) without touching upstream defaults.",
       "target_files": [
         "crates/ui-egui/src/lib.rs",
         "crates/ui-egui/src/app.rs",
@@ -148,7 +153,7 @@
     },
     {
       "file": "patches/008_branding_47.patch",
-      "purpose": "Brand application window titles, menu/About labels, Windows PE metadata, and version string as SoundCraft 47 (0.21.0-47.2) paired with the 47 icon overlay.",
+      "purpose": "Brand application window titles, menu/About labels, Windows PE metadata, and version string as SoundCraft 47 (0.21.0-47.5) paired with the 47 icon overlay.",
       "target_files": [
         "crates/ui-egui/src/os_window.rs",
         "crates/ui-egui/src/panels/about.rs",
@@ -203,6 +208,71 @@
         "crates/ui-egui/src/mix_window/custom_insert_drag.rs"
       ],
       "verify_hint": "cargo test -p soundcraft-ui-egui --lib custom_insert_drag && cargo test -p soundcraft-engine --lib mix"
+    },
+    {
+      "file": "patches/012_clip_gain_nudge_and_defaults.patch",
+      "purpose": "Wire Setup > Preferences > Editing > Clip Gain Nudge Value to persisted ui.clip_gain_nudge_db (0.1..=24.0 dB, default 1.0 dB) via ui.clip_gain_nudge and clip.gain_nudge_up/down db parameter; default View > Clip > Clip Gain Info ON for new and legacy opened .scraft sessions while respecting explicit user toggle-off.",
+      "target_files": [
+        "crates/engine/src/cmd.rs",
+        "crates/engine/src/cmd/clip.rs",
+        "crates/engine/src/cmd/view_more.rs",
+        "crates/engine/src/lib.rs",
+        "crates/ui-egui/src/lib.rs",
+        "crates/ui-egui/src/app.rs",
+        "crates/ui-egui/src/app/commands.rs",
+        "crates/ui-egui/src/menus.rs",
+        "crates/ui-egui/src/preferences.rs"
+      ],
+      "overlay_files": [
+        "crates/engine/src/cmd/custom_clip_gain.rs",
+        "crates/ui-egui/src/custom_clip_gain.rs"
+      ],
+      "verify_hint": "cargo test -p soundcraft-engine --lib custom_clip_gain && cargo test -p soundcraft-ui-egui --lib custom_clip_gain"
+    },
+    {
+      "file": "patches/013_clip_gain_line_edit.patch",
+      "purpose": "Show and enable direct mouse editing of View > Clip > Clip Gain Line on ALL audio clips (including 0.0 dB clips) in normal waveform view as well as clip_gain view (line drag, Ctrl+Click/Pencil breakpoint add, breakpoint drag, Alt+Click remove, and live dB drag badge).",
+      "target_files": [
+        "crates/ui-egui/src/edit_window.rs",
+        "crates/ui-egui/src/edit_window/clips.rs",
+        "crates/ui-egui/src/edit_window/gain_line.rs",
+        "crates/ui-egui/src/edit_window/overlay.rs",
+        "crates/ui-egui/src/edit_window/tests.rs"
+      ],
+      "overlay_files": [
+        "crates/ui-egui/src/edit_window/custom_clip_gain_line.rs"
+      ],
+      "verify_hint": "cargo test -p soundcraft-ui-egui --lib custom_clip_gain_line"
+    },
+    {
+      "file": "patches/014_waveform_zoom_handle.patch",
+      "purpose": "Turn the toolbar Waveform Zoom button into a draggable handle: click-and-drag vertically sets `view.waveform_zoom` (up = in, down = out); holding Ctrl/Cmd gives fine slow adjustment; a plain click keeps the existing 2× zoom-in step. Hover shows the Zoom in / Zoom out shortcuts and the fine-modifier hint concisely in English.",
+      "target_files": [
+        "crates/ui-egui/src/lib.rs",
+        "crates/ui-egui/src/toolbar.rs"
+      ],
+      "overlay_files": [
+        "crates/ui-egui/src/custom_waveform_zoom_handle.rs"
+      ],
+      "verify_hint": "cargo test -p soundcraft-ui-egui --lib custom_waveform_zoom_handle"
+    },
+    {
+      "file": "patches/015_shuttle_controls.patch",
+      "purpose": "Premiere-style J/K/L shuttle transport controls: L forward shuttle (1×→2×→4×→8× on quick taps), J reverse shuttle (−1×→−2×→−4×→−8×), K stop + reset to 1×; holding K while tapping L/J gives slow motion. Tap count decays after a 1-second window.",
+      "target_files": [
+        "crates/engine/src/lib.rs",
+        "crates/engine/src/cmd/transport.rs",
+        "crates/ui-egui/src/lib.rs",
+        "crates/ui-egui/src/app.rs",
+        "crates/ui-egui/src/app/playback.rs",
+        "crates/ui-egui/src/shortcuts.rs",
+        "crates/playback/src/lib.rs",
+        "crates/playback/src/callback.rs"
+      ],
+      "overlay_files": [
+        "crates/ui-egui/src/custom_shuttle.rs"
+      ],
+      "verify_hint": "cargo test -p soundcraft-ui-egui --lib custom_shuttle && cargo test -p soundcraft-playback --lib"
     }
   ],
   "build_commands": [
@@ -223,7 +293,7 @@
   },
   "verify_commands": [
     ".\\check-patches.cmd -Offline",
-    "cargo test -p soundcraft-engine --lib custom_workflow",
+    "cargo test -p soundcraft-engine --lib custom_",
     "cargo test -p soundcraft-engine --lib mix",
     "cargo test -p soundcraft-ui-egui --lib"
   ]
