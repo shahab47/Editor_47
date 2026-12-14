@@ -228,10 +228,6 @@ fn counter_value_slot(
         let resp = ui
             .interact(hit_rect, base_id.with(field.key()), Sense::click())
             .on_hover_cursor(CursorIcon::Text);
-        if resp.hovered() {
-            ui.painter()
-                .rect_filled(hit_rect, 2.0, Color32::from_rgba_premultiplied(255, 255, 255, 14));
-        }
         ui.painter().text(
             text_pos,
             Align2::RIGHT_CENTER,

@@ -2,10 +2,10 @@
   "schema_version": "1.1",
   "app_name": "soundcraft",
   "edition_name": "SoundCraft 47",
-  "soundcraft47_version": "0.21.0-47.6",
+  "soundcraft47_version": "0.21.0-47.7",
   "versioning_scheme": "<upstream_semver>-47.<patch_revision> (Git tag: soundcraft-v<upstream_semver>-47.<patch_revision>; binary: SoundCraft 47 v<upstream_semver>-47.<patch_revision>.exe)",
   "binary_policy": {
-    "location": "development/soundcraft/SoundCraft 47 v0.21.0-47.6.exe",
+    "location": "development/soundcraft/SoundCraft 47 v0.21.0-47.7.exe",
     "exact_name_pattern": "<edition_name> v<soundcraft47_version>.exe",
     "single_latest_only": true,
     "delete_older_on_upgrade": true,
@@ -154,7 +154,7 @@
     },
     {
       "file": "patches/008_branding_47.patch",
-      "purpose": "Brand application window titles, menu/About labels, Windows PE metadata, and version string as SoundCraft 47 (0.21.0-47.6) paired with the 47 icon overlay.",
+      "purpose": "Brand application window titles, menu/About labels, Windows PE metadata, and version string as SoundCraft 47 (0.21.0-47.7) paired with the 47 icon overlay.",
       "target_files": [
         "crates/ui-egui/src/os_window.rs",
         "crates/ui-egui/src/panels/about.rs",
