@@ -2,10 +2,10 @@
   "schema_version": "1.1",
   "app_name": "soundcraft",
   "edition_name": "SoundCraft 47",
-  "soundcraft47_version": "0.21.0-47.7",
+  "soundcraft47_version": "0.21.0-47.8",
   "versioning_scheme": "<upstream_semver>-47.<patch_revision> (Git tag: soundcraft-v<upstream_semver>-47.<patch_revision>; binary: SoundCraft 47 v<upstream_semver>-47.<patch_revision>.exe)",
   "binary_policy": {
-    "location": "development/soundcraft/SoundCraft 47 v0.21.0-47.7.exe",
+    "location": "development/soundcraft/SoundCraft 47 v0.21.0-47.8.exe",
     "exact_name_pattern": "<edition_name> v<soundcraft47_version>.exe",
     "single_latest_only": true,
     "delete_older_on_upgrade": true,
@@ -25,6 +25,7 @@
   "overlay_files": [
     "crates/engine/src/cmd/custom_clip_gain.rs",
     "crates/engine/src/cmd/custom_workflow.rs",
+    "crates/engine/src/custom_tags.rs",
     "crates/ui-egui/src/custom_clip_gain.rs",
     "crates/ui-egui/src/custom_counters.rs",
     "crates/ui-egui/src/custom_export.rs",
@@ -34,9 +35,11 @@
     "crates/ui-egui/src/custom_shortcuts.rs",
     "crates/ui-egui/src/custom_waveform_hd.rs",
     "crates/ui-egui/src/custom_shuttle.rs",
+    "crates/ui-egui/src/custom_tag_editor.rs",
     "crates/ui-egui/src/custom_waveform_zoom_handle.rs",
     "crates/ui-egui/src/custom_windows.rs",
     "crates/ui-egui/src/edit_window/custom_clip_gain_line.rs",
+    "crates/ui-egui/src/edit_window/custom_gap_ruler.rs",
     "crates/ui-egui/src/edit_window/custom_rulers.rs",
     "crates/ui-egui/src/edit_window/custom_snap.rs",
     "crates/ui-egui/src/mix_window/custom_insert_drag.rs",
@@ -291,6 +294,39 @@
         "crates/ui-egui/src/custom_counters.rs"
       ],
       "verify_hint": "cargo test -p soundcraft-ui-egui --lib custom_counters"
+    },
+    {
+      "file": "patches/017_gap_check_ruler.patch",
+      "purpose": "Add Views > Gap Check full-width bottom timeline strip rendering red occupied audio clip spans vs clear gaps, with single-click block selection and drag span setting both Edit Selection and persistent Export Range.",
+      "target_files": [
+        "crates/engine/src/cmd/view.rs",
+        "crates/ui-egui/src/edit_window.rs",
+        "crates/ui-egui/src/edit_window/rulers.rs"
+      ],
+      "overlay_files": [
+        "crates/ui-egui/src/edit_window/custom_gap_ruler.rs"
+      ],
+      "verify_hint": "cargo test -p soundcraft-ui-egui --lib custom_gap_ruler"
+    },
+    {
+      "file": "patches/018_bounce_mp3_and_tags.patch",
+      "purpose": "Enable craft-audio mp3-encode (128-320 kbps CBR), filter unbuilt Bounce formats, add collapsed-by-default Tag & Cover Art editor with persistent Presets (Sepanj, etc.), atomic ID3v2.3/Vorbis/RIFF/AIFF tag injection, Bounce progress Elapsed/ETA, and post-bounce quality report (Clipping, NaN, raw peak, True Peak, LUFS, Open Folder).",
+      "target_files": [
+        "Cargo.toml",
+        "apps/soundcraft/src/main.rs",
+        "crates/engine/src/lib.rs",
+        "crates/engine/src/io.rs",
+        "crates/engine/src/cmd/file.rs",
+        "crates/engine/src/cmd/file/tests.rs",
+        "crates/ui-egui/src/lib.rs",
+        "crates/ui-egui/src/dialogs.rs",
+        "crates/ui-egui/src/bounce.rs"
+      ],
+      "overlay_files": [
+        "crates/engine/src/custom_tags.rs",
+        "crates/ui-egui/src/custom_tag_editor.rs"
+      ],
+      "verify_hint": "cargo test -p soundcraft-engine --lib custom_tags && cargo test -p soundcraft-ui-egui --lib custom_tag_editor"
     }
   ],
   "build_commands": [

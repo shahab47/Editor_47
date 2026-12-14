@@ -1,0 +1,79 @@
+diff --git a/crates/engine/src/cmd/view.rs b/crates/engine/src/cmd/view.rs
+index c64f938..137ac83 100644
+--- a/crates/engine/src/cmd/view.rs
++++ b/crates/engine/src/cmd/view.rs
+@@ -63,6 +63,7 @@ pub fn specs() -> Vec<CommandSpec> {
+             Ok(json!({"waveform_zoom": z.waveform_zoom}))
+         }),
+         cmd!(noundo "view.ruler", "Rulers", ["View", "Rulers"], None, "{ruler: bars_beats|min_secs|timecode|feet_frames|samples|tempo|meter|markers|key|chords, visible?: bool}", always, ruler),
++        cmd!(noundo "view.gap_check", "Gap Check", ["View", "Rulers"], None, "{visible?: bool}", always, gap_check),
+         cmd!(noundo "view.main_counter", "Main Counter", ["View", "Main Counter"], None, "{format: bars_beats|min_secs|timecode|feet_frames|samples}", always, |e, p| {
+             let f = str_param(p, "format").and_then(TimeFormat::from_id).ok_or_else(|| bad("view.main_counter", "unknown format"))?;
+             let edit = &mut e.session_mut().edit;
+@@ -177,6 +178,14 @@ fn ruler(e: &mut Engine, p: &Value) -> Result<Value> {
+     Ok(json!({"ruler": r, "visible": vis}))
+ }
+ 
++fn gap_check(e: &mut Engine, p: &Value) -> Result<Value> {
++    let flag = "view.ruler.gap_check";
++    let s = e.session_mut();
++    let vis = p.get("visible").or_else(|| p.get("value")).and_then(Value::as_bool).unwrap_or(!s.edit.flag(flag));
++    s.edit.set_flag(flag, vis);
++    Ok(json!({"visible": vis}))
++}
++
+ /// `value`, or the value `step` places larger (or smaller, when negative) than `current`.
+ fn value_or_step(p: &Value, current: GridValue) -> Option<GridValue> {
+     let Some(step) = p.get("step").and_then(Value::as_i64) else { return grid_param(p, "value") };
+diff --git a/crates/ui-egui/src/edit_window.rs b/crates/ui-egui/src/edit_window.rs
+index ba5a9c7..a9e5fb8 100644
+--- a/crates/ui-egui/src/edit_window.rs
++++ b/crates/ui-egui/src/edit_window.rs
+@@ -39,6 +39,7 @@ use clips::{
+     marks_pill_left, name_pill_width,
+ };
+ pub use drag::ClipDrag;
++mod custom_gap_ruler;
+ use drag::drive_drag;
+ #[cfg(test)]
+ use drag::fade_drag_range;
+@@ -134,6 +135,7 @@ pub(crate) fn main_area(app: &mut SoundApp, ui: &mut Ui) {
+     if session.edit.flag("view.ruler.tempo_editor") && session.edit.rulers.iter().any(|ruler| ruler == "tempo") {
+         ruler_height_total += ruler_height("tempo_editor");
+     }
++    ruler_height_total += custom_gap_ruler::extra_height(session);
+     let minimum = vec2(header_width(session, &edit_columns(session)) + 64.0, ruler_height_total + 100.0);
+     crate::docking::minimum_body(ui, minimum, |ui| main_area_content(app, ui));
+ }
+@@ -151,7 +153,7 @@ fn main_area_content(app: &mut SoundApp, ui: &mut Ui) {
+     }
+     let cols = edit_columns(app.engine.session());
+     let titles_h = if cols.is_empty() { 0.0 } else { COLUMN_TITLES_H };
+-    let rulers_h = rulers.iter().map(|r| ruler_height(r)).sum::<f32>() + 6.0 + titles_h;
++    let rulers_h = rulers.iter().map(|r| ruler_height(r)).sum::<f32>() + 6.0 + titles_h + custom_gap_ruler::extra_height(app.engine.session());
+     let hscroll_h = 14.0;
+     let head_w = track_header_width(app.engine.session());
+     let hw = head_w + cols.iter().map(|c| c.3).sum::<f32>();
+@@ -205,6 +207,7 @@ fn main_area_content(app: &mut SoundApp, ui: &mut Ui) {
+             let _ = app.run("edit.select_none", json!({}));
+         }
+     }
++    custom_gap_ruler::draw_gap_bar(app, ui, rulers_rect, tl);
+     overlay(app, ui, tl, Rect::from_min_max(pos2(tl.min.x, rulers_rect.min.y), tl.max));
+     let _ = header;
+     // Horizontal scrollbar.
+diff --git a/crates/ui-egui/src/edit_window/rulers.rs b/crates/ui-egui/src/edit_window/rulers.rs
+index d9c8704..574ed41 100644
+--- a/crates/ui-egui/src/edit_window/rulers.rs
++++ b/crates/ui-egui/src/edit_window/rulers.rs
+@@ -480,5 +480,10 @@ pub(super) fn views_button(app: &mut SoundApp, ui: &mut Ui, rulers: Rect) {
+         if ui.button(crate::localization::text("Minimal")).clicked() {
+             let _ = app.run("view.edit_minimal", json!({}));
+         }
++        ui.separator();
++        let gap_on = super::custom_gap_ruler::is_visible(app.engine.session());
++        if ui.add(egui::Button::new(crate::localization::text("Gap Check")).selected(gap_on)).clicked() {
++            let _ = app.run("view.gap_check", json!({}));
++        }
+     });
+ }

@@ -1,11 +1,11 @@
-{
-  "repo": "storytold/soundcraft",
-  "ref": "b85d3a5325e4c412386b519c5ad357b980a56598",
-  "upstream_version": "0.21.0",
-  "edition_name": "SoundCraft 47",
-  "soundcraft47_version": "0.21.0-47.7",
-  "binary_name": "SoundCraft 47 v0.21.0-47.7.exe",
-  "upstream_dir": "upstream_local",
-  "build_dir": "build_local",
-  "cargo_target_dir": "cargo_target_local"
+﻿{
+    "repo":  "storytold/soundcraft",
+    "ref":  "b85d3a5325e4c412386b519c5ad357b980a56598",
+    "upstream_version":  "0.21.0",
+    "edition_name":  "SoundCraft 47",
+    "soundcraft47_version":  "0.21.0-47.8",
+    "binary_name":  "SoundCraft 47 v0.21.0-47.8.exe",
+    "upstream_dir":  "upstream",
+    "build_dir":  "build-src",
+    "cargo_target_dir":  ".cargo-target"
 }

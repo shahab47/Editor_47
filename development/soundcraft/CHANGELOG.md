@@ -7,6 +7,17 @@
 
 ---
 
+## `0.21.0-47.8` — 2026-12-15
+- **پایهٔ رسمی (Upstream):** `storytold/soundcraft` — `v0.21.0` (`main` @ `b85d3a5325e4c412386b519c5ad357b980a56598`)
+- **فایل اجرایی رسمی داخل پوشه:** `SoundCraft 47 v0.21.0-47.8.exe` (سیاست یک‌نسخهٔ نهایی: جایگزینی خودکار `v0.21.0-47.7`)
+- **پچ‌های جدید اضافه‌شده (جمع کل: ۱۸ پچ مستقل):**
+  - **`017_gap_check_ruler.patch` (+ `edit_window/custom_gap_ruler.rs`)**: افزودن گزینهٔ **`Gap Check`** در منوی **`Views ▾`** (فرمان `view.gap_check`) با رسم یک نوار سرتاسری باریک و قرمز در پایین‌ترین لایهٔ ردیف خط‌کش‌ها (هر جا کلیپ صوتی هست قرمز، هر جا گپ هست بی‌رنگ)؛ کلیک روی بازه یا درگ مستقیم آن قسمت را برای اکسپورت (`Export Range` + Selection) انتخاب می‌کند.
+  - **`018_bounce_mp3_and_tags.patch` (+ `engine/src/custom_tags.rs` + `ui-egui/src/custom_tag_editor.rs`):**
+    - رفع کامل مشکل خروجی **MP3** با فعال‌سازی `mp3-encode` روی `craft-audio` و فیلتر لیست فرمت‌ها به کدک‌های واقعی (`WAV`, `AIFF`, `FLAC`, `MP3`) همراه با انتخاب **MP3 Bitrate** (`128..320 kbps` پیش‌فرض `320`؛ تست‌شده با `SNR = 71.93 dB`).
+    - افزودن **Tag & Cover Art Editor** کشویی داخل پنجرهٔ `Ctrl+M` که به‌طور **پیش‌فرض بسته** (`▸ Tags & Cover Art`) است و با کلیک باز می‌شود؛ پشتیبانی از تمام تگ‌ها، کاور آرت (PNG/JPG/JPEG/WebP/GIF/BMP/TIFF/ICO) و **پریست‌های ماندگار** (`tag_presets.json`، مثلاً `Sepanj`).
+    - تزریق اتمی UTF-16 `ID3v2.3` + `APIC` روی MP3، `VORBIS_COMMENT` + `PICTURE` روی FLAC و `LIST-INFO` + `id3 ` روی WAV/AIFF از طریق درگاه امن `io.rs` بدون شکستن `file_access`.
+    - نمایش زمان سپری‌شده (**Elapsed**) و باقی‌ماندهٔ تخمینی (**Remaining ETA**) حین Bounce، و نمایش پنجرهٔ گزارش پایان خروجی (**Bounce Complete**) شامل بررسی Clipping / NaN / پیک خام / True Peak / LUFS و دکمهٔ مستقیم **`Open Folder`**.
+
 ## `0.21.0-47.7` — 2026-12-14
 - **پایهٔ رسمی (Upstream):** `storytold/soundcraft` — `v0.21.0` (`main` @ `b85d3a5325e4c412386b519c5ad357b980a56598`)
 - **فایل اجرایی رسمی داخل پوشه:** `SoundCraft 47 v0.21.0-47.7.exe` (سیاست یک‌نسخهٔ نهایی: جایگزینی خودکار `v0.21.0-47.6`)
