@@ -1,0 +1,206 @@
+{
+  "schema_version": "1.1",
+  "app_name": "effectcraft",
+  "edition_name": "EffectCraft 47",
+  "effectcraft47_version": "0.26.0-47.2",
+  "versioning_scheme": "<upstream_semver>-47.<patch_revision> (Git tag: effectcraft-v<upstream_semver>-47.<patch_revision>; binary: EffectCraft 47 v<upstream_semver>-47.<patch_revision>.exe)",
+  "binary_policy": {
+    "location": "development/effectcraft/EffectCraft 47 v0.26.0-47.2.exe",
+    "exact_name_pattern": "<edition_name> v<effectcraft47_version>.exe",
+    "single_latest_only": true,
+    "delete_older_on_upgrade": true,
+    "replace_on_git_pull": true,
+    "sync_script": "scripts/Sync-LatestBinary.ps1",
+    "git_hooks_dir": ".githooks",
+    "forbidden_names": ["*-new.exe", "*-[0-9]{6}.exe", "effectcraft-47.exe", "effectcraft-47-*.exe"]
+  },
+  "upstream_repo": "https://github.com/storytold/effectcraft.git",
+  "upstream_branch": "main",
+  "tested_base_tag": "v0.26.0",
+  "tested_base_commit": "776524b8940f5d82bc0b0e5100cbefaa00aa814f",
+  "local_clone_dir": "upstream_local",
+  "local_build_dir": "build_local",
+  "local_cargo_target_dir": "cargo_target_local",
+  "overlay_dir": "overlay",
+  "overlay_files": [
+    "crates/engine/src/cmd/custom_workflow.rs",
+    "crates/engine/src/custom_shortcuts.rs",
+    "crates/ui-egui/src/custom_ruler_zoom.rs",
+    "crates/ui-egui/src/custom_snap.rs",
+    "crates/ui-egui/src/custom_export.rs",
+    "crates/ui-egui/src/custom_windows.rs",
+    "crates/media/src/html_media.rs",
+    "assets/app-icon/icon.svg",
+    "assets/app-icon/effectcraft.ico",
+    "assets/app-icon/effectcraft-1024.png",
+    "assets/app-icon/effectcraft-macos-512.png",
+    "assets/app-icon/hicolor/16x16/apps/ai.storyteller.effectcraft.png",
+    "assets/app-icon/hicolor/32x32/apps/ai.storyteller.effectcraft.png",
+    "assets/app-icon/hicolor/48x48/apps/ai.storyteller.effectcraft.png",
+    "assets/app-icon/hicolor/64x64/apps/ai.storyteller.effectcraft.png",
+    "assets/app-icon/hicolor/128x128/apps/ai.storyteller.effectcraft.png",
+    "assets/app-icon/hicolor/256x256/apps/ai.storyteller.effectcraft.png",
+    "assets/app-icon/hicolor/512x512/apps/ai.storyteller.effectcraft.png",
+    "assets/app-icon/hicolor/1024x1024/apps/ai.storyteller.effectcraft.png"
+  ],
+  "patches": [
+    {
+      "file": "patches/001_ruler_drag_zoom.patch",
+      "purpose": "Studio One-style 2D time-pinned vertical ruler drag zoom in Timeline while keeping horizontal CTI scrubbing intact.",
+      "target_files": [
+        "crates/ui-egui/src/lib.rs",
+        "crates/ui-egui/src/panels/timeline.rs"
+      ],
+      "overlay_files": [
+        "crates/ui-egui/src/custom_ruler_zoom.rs"
+      ],
+      "verify_hint": "cargo test -p effectcraft-ui-egui --lib custom_ruler_zoom"
+    },
+    {
+      "file": "patches/002_magnetic_layer_snap.patch",
+      "purpose": "Magnetic Layer Snap toggle (View menu / Alt+Shift+M) with Alt bypass during bar drags and bright cyan vertical snap guide overlay.",
+      "target_files": [
+        "crates/engine/src/cmd/frontend.rs",
+        "crates/engine/src/menus.rs",
+        "crates/ui-egui/src/lib.rs",
+        "crates/ui-egui/src/menus/entries.rs",
+        "crates/ui-egui/src/menus/frontend.rs",
+        "crates/ui-egui/src/panels/timeline.rs"
+      ],
+      "overlay_files": [
+        "crates/ui-egui/src/custom_snap.rs"
+      ],
+      "verify_hint": "cargo test -p effectcraft-ui-egui --lib custom_snap"
+    },
+    {
+      "file": "patches/003_custom_workflow_commands.patch",
+      "purpose": "Add layer.selectToEnd, layer.selectToStart, layer.removeGaps, renderQueue.quickWorkArea, and sticky Render Queue time-span memory.",
+      "target_files": [
+        "crates/engine/src/cmd.rs",
+        "crates/engine/src/menus.rs",
+        "crates/ui-egui/src/lib.rs",
+        "crates/ui-egui/src/menus/invoke.rs"
+      ],
+      "overlay_files": [
+        "crates/engine/src/cmd/custom_workflow.rs",
+        "crates/ui-egui/src/custom_export.rs"
+      ],
+      "verify_hint": "cargo test -p effectcraft-engine --lib custom_workflow && cargo test -p effectcraft-ui-egui --lib custom_export"
+    },
+    {
+      "file": "patches/004_multimonitor_windows.patch",
+      "purpose": "Add window.toggleFloatActivePanel (Alt+Shift+F) and window.cycleFloatingFocus (Alt+F6) atop EffectCraft native floating OS windows.",
+      "target_files": [
+        "crates/engine/src/cmd/frontend.rs",
+        "crates/engine/src/menus.rs",
+        "crates/ui-egui/src/lib.rs",
+        "crates/ui-egui/src/menus/frontend.rs"
+      ],
+      "overlay_files": [
+        "crates/ui-egui/src/custom_windows.rs"
+      ],
+      "verify_hint": "cargo test -p effectcraft-ui-egui --lib custom_windows"
+    },
+    {
+      "file": "patches/005_user_shortcuts.patch",
+      "purpose": "Add selectable EffectCraft 47 preset to Keymaps without clashing with After Effects defaults (P stays Position, G stays Pen) plus portable override JSON path helper.",
+      "target_files": [
+        "crates/engine/src/lib.rs",
+        "crates/engine/src/settings/shortcuts.rs"
+      ],
+      "overlay_files": [
+        "crates/engine/src/custom_shortcuts.rs"
+      ],
+      "verify_hint": "cargo test -p effectcraft-engine --lib custom_shortcuts"
+    },
+    {
+      "file": "patches/006_branding_47.patch",
+      "purpose": "Brand application title, About EffectCraft 47 dialog, header 47 corner badge, Windows PE metadata, and version string as EffectCraft 47 (0.26.0-47.2) paired with the 47 icon overlay.",
+      "target_files": [
+        "apps/effectcraft/build.rs",
+        "crates/engine/src/cmd/frontend.rs",
+        "crates/engine/src/menus.rs",
+        "crates/ui-egui/src/channel.rs",
+        "crates/ui-egui/src/header.rs",
+        "crates/ui-egui/src/panels/dialogs.rs"
+      ],
+      "overlay_files": [
+        "assets/app-icon/effectcraft.ico",
+        "assets/app-icon/hicolor/256x256/apps/ai.storyteller.effectcraft.png"
+      ],
+      "verify_hint": "cargo test -p effectcraft-ui-egui --lib channel"
+    },
+    {
+      "file": "patches/007_thin_orange_borders_and_monitors.patch",
+      "purpose": "Enforce crisp 1px orange (#FF8C00) chrome/focus/panel borders across all docked and floating windows (removing blue focus highlights and thick gaps) plus DPI-aware multi-monitor panel movement (window.moveToNextMonitor / Alt+F7) and reliable OS floating focus cycling.",
+      "target_files": [
+        "crates/engine/src/cmd/frontend.rs",
+        "crates/engine/src/menus.rs",
+        "crates/ui-egui/src/dock_ui.rs",
+        "crates/ui-egui/src/framework.rs",
+        "crates/ui-egui/src/theme.rs",
+        "crates/ui-egui/src/app/frame.rs",
+        "crates/ui-egui/src/menus/frontend.rs"
+      ],
+      "overlay_files": [
+        "crates/engine/src/custom_shortcuts.rs",
+        "crates/ui-egui/src/custom_windows.rs"
+      ],
+      "verify_hint": "cargo test -p effectcraft-ui-egui --lib custom_windows"
+    },
+    {
+      "file": "patches/008_html_media_input.patch",
+      "purpose": "Support HTML-MEDIA-1.0 (.html/.htm) footage import as Still Image or timed Video with optional audio tracks (headless browser CDP + deterministic software fallback).",
+      "target_files": [
+        "crates/media/src/lib.rs",
+        "crates/media/src/pool.rs",
+        "crates/media/src/probe.rs",
+        "crates/media/src/stream.rs",
+        "crates/engine/src/footage/media_browser.rs",
+        "crates/ui-egui/src/menus/frontend.rs"
+      ],
+      "overlay_files": [
+        "crates/media/src/html_media.rs"
+      ],
+      "verify_hint": "cargo test -p effectcraft-media --lib html_media"
+    },
+    {
+      "file": "patches/009_external_editors_and_live_reload.patch",
+      "purpose": "Add Edit in SoundCraft / EffectCraft / PhotoCraft below Edit Original with first-run executable picker, handle release, live background reload polling every 450ms while open in the external editor, and instant cache/waveform/thumbnail invalidation.",
+      "target_files": [
+        "crates/automation/src/confine.rs",
+        "crates/engine/src/cmd.rs",
+        "crates/engine/src/cmd/edit.rs",
+        "crates/engine/src/event.rs",
+        "crates/engine/src/footage/footage_reload.rs",
+        "crates/engine/src/menus.rs",
+        "crates/engine/src/settings/prefs/sections.rs",
+        "crates/ui-egui/src/app/frame.rs",
+        "crates/ui-egui/src/menus/frontend.rs",
+        "crates/ui-egui/src/panels/project.rs",
+        "crates/ui-egui/src/panels/timeline.rs",
+        "crates/ui-egui/src/panels/viewer.rs",
+        "crates/ui-egui/src/panels/waveform.rs"
+      ],
+      "verify_hint": "cargo test -p effectcraft-engine --lib edit_in_external && cargo test -p effectcraft-engine --lib footage_reload"
+    }
+  ],
+  "build_commands": [
+    ".\\check-patches.cmd",
+    ".\\build.cmd"
+  ],
+  "release_policy": {
+    "binary_storage": "Local Single-Latest-Binary in folder + GitHub Releases (.exe is 115.59 MB > 100 MB git limit so excluded from git index)",
+    "workflow_file": ".github/workflows/release-effectcraft-47.yml",
+    "tag_pattern": "effectcraft-v<upstream_semver>-47.<patch_revision>",
+    "artifacts": [
+      "EffectCraft 47 v<version>.exe",
+      "effectcraft-47-v<version>-win-x64.zip",
+      "SHA256SUMS.txt"
+    ]
+  },
+  "verify_commands": [
+    ".\\check-patches.cmd -Offline",
+    "powershell -NoProfile -ExecutionPolicy Bypass -File .\\apply-and-build.ps1 -Offline -Test -TestLib -SkipBuild -TestPackages effectcraft-media,effectcraft-engine,effectcraft-ui-egui"
+  ]
+}

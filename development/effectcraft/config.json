@@ -1,0 +1,12 @@
+{
+  "upstream_repo": "storytold/effectcraft",
+  "upstream_commit": "776524b8940f5d82bc0b0e5100cbefaa00aa814f",
+  "upstream_version": "0.26.0",
+  "patch_revision": 2,
+  "edition_name": "EffectCraft 47",
+  "effectcraft47_version": "0.26.0-47.2",
+  "app_name": "EffectCraft 47",
+  "binary_name": "effectcraft.exe",
+  "package_name": "effectcraft",
+  "zip_prefix": "EffectCraft47"
+}

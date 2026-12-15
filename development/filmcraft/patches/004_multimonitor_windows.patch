@@ -1,0 +1,51 @@
+diff --git a/crates/ui-egui/src/dock_ui.rs b/crates/ui-egui/src/dock_ui.rs
+index 184f1c0..dd3fef4 100644
+--- a/crates/ui-egui/src/dock_ui.rs
++++ b/crates/ui-egui/src/dock_ui.rs
+@@ -368,7 +368,7 @@ impl FilmcraftApp {
+             .new_dock_zones(false)
+             .maximize_item(true)
+             .close_others_item(true)
+-            .float_on_empty_drop(false)
++            .float_on_empty_drop(true)
+             .title_bar_docks(false)
+             .wheel_selects_tabs(true);
+         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(body).id_salt("filmcraft-dock-area"));
+diff --git a/crates/ui-egui/src/lib.rs b/crates/ui-egui/src/lib.rs
+index 9161d14..df7e95d 100644
+--- a/crates/ui-egui/src/lib.rs
++++ b/crates/ui-egui/src/lib.rs
+@@ -55,6 +55,7 @@ pub mod control_holds;
+ pub mod custom_export;
+ pub mod custom_ruler_zoom;
+ pub mod custom_snap;
++pub mod custom_windows;
+ pub mod dock;
+ mod dock_ui;
+ mod drag;
+diff --git a/crates/ui-egui/src/menus.rs b/crates/ui-egui/src/menus.rs
+index 346a31f..e0f945e 100644
+--- a/crates/ui-egui/src/menus.rs
++++ b/crates/ui-egui/src/menus.rs
+@@ -42,6 +42,8 @@ pub const UI_COMMANDS: &[UiCommand] = &[
+     uic!("timeline.audioNames", "Show Audio Names", [], None),
+     uic!("timeline.magneticSnap", "Magnetic Snap Guide (47)", ["Sequence"], Some("Alt+Shift+S")),
+     uic!("export.quickWorkArea", "Quick Export Work Area (47)", ["File"], Some("Alt+Shift+E")),
++    uic!("window.toggleFloatActivePanel", "Float / Dock Active Panel (47)", ["Window"], Some("Alt+Shift+F")),
++    uic!("window.cycleFloatingFocus", "Cycle Floating Windows (47)", ["Window"], Some("Alt+F6")),
+     uic!("window.restoreWorkspace", "Restore Workspace", [], None),
+     uic!("app.language.english", "English", ["Edit", "Language"], None),
+     // Alphabetical by the language's own name after English. Settings ▸ General ▸ Interface
+@@ -1304,6 +1306,12 @@ fn route_command(
+     if id == "export.quickWorkArea" {
+         return crate::custom_export::quick_export_work_area(app);
+     }
++    if id == "window.toggleFloatActivePanel" {
++        return crate::custom_windows::toggle_float_active_panel(app, ctx);
++    }
++    if id == "window.cycleFloatingFocus" {
++        return crate::custom_windows::cycle_floating_focus(app, ctx);
++    }
+     if id == "view.appearanceMode.next" {
+         crate::panels::settings::cycle_appearance(app, ctx);
+         return Ok(json!({"appearanceMode": app.session.prefs.appearance.appearance_mode}));

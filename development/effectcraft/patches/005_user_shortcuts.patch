@@ -1,0 +1,35 @@
+diff --git a/crates/engine/src/lib.rs b/crates/engine/src/lib.rs
+index 675780d..7ff6907 100644
+--- a/crates/engine/src/lib.rs
++++ b/crates/engine/src/lib.rs
+@@ -13,6 +13,7 @@
+ mod analysis;
+ mod background;
+ pub mod cmd;
++pub mod custom_shortcuts;
+ mod footage;
+ pub mod history;
+ mod home;
+diff --git a/crates/engine/src/settings/shortcuts.rs b/crates/engine/src/settings/shortcuts.rs
+index 2d3996d..a530318 100644
+--- a/crates/engine/src/settings/shortcuts.rs
++++ b/crates/engine/src/settings/shortcuts.rs
+@@ -375,7 +375,9 @@ pub struct Keymaps {
+ 
+ impl Default for Keymaps {
+     fn default() -> Self {
+-        Keymaps { active: DEFAULT_PRESET.into(), presets: vec![] }
++        let mut k = Keymaps { active: DEFAULT_PRESET.into(), presets: vec![] };
++        crate::custom_shortcuts::ensure_builtin_47_preset(&mut k);
++        k
+     }
+ }
+ 
+@@ -401,6 +403,7 @@ fn scopes_overlap(a: &str, b: &str) -> bool {
+ impl Keymaps {
+     pub fn from_json(text: &str) -> Keymaps {
+         let mut k: Keymaps = serde_json::from_str(text).unwrap_or_default();
++        crate::custom_shortcuts::ensure_builtin_47_preset(&mut k);
+         if !k.presets.iter().any(|p| p.name == k.active) {
+             k.active = DEFAULT_PRESET.into();
+         }

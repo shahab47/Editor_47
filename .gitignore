@@ -61,6 +61,14 @@ init_report*.json
 development/*/*-new.exe
 development/*/soundcraft-47.exe
 development/*/soundcraft-47-*.exe
+development/*/filmcraft-47.exe
+development/*/filmcraft-47-*.exe
+development/*/effectcraft-47.exe
+development/*/effectcraft-47-*.exe
+# FilmCraft 47 (145.6 MB) and EffectCraft 47 (115.59 MB) exceed GitHub's 100 MB git push limit;
+# their built executables are kept locally in-folder via Sync-LatestBinary.ps1 and published on GitHub Releases.
+development/filmcraft/*.exe
+development/effectcraft/*.exe
 sepanj/video/studio/out/
 sepanj/video/studio/src/runtime/*
 !sepanj/video/studio/src/runtime/.gitkeep
@@ -71,3 +79,6 @@ reels/voice_type_1/studio/src/runtime/*
 !reels/voice_type_1/studio/src/runtime/.gitkeep
 reels/voice_type_1/studio/public/*
 !reels/voice_type_1/studio/public/README.md
+
+# Bistoori Plus raw episode folders (docs/scripts/assets of the module stay tracked)
+bistoori plus/Podcast/

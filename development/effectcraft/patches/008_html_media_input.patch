@@ -1,0 +1,132 @@
+diff --git a/crates/engine/src/footage/media_browser.rs b/crates/engine/src/footage/media_browser.rs
+index d2b29be..8410aa0 100644
+--- a/crates/engine/src/footage/media_browser.rs
++++ b/crates/engine/src/footage/media_browser.rs
+@@ -232,6 +232,8 @@ pub fn kind_of(path: &str) -> Option<&'static str> {
+     // (An animated GIF plays as a movie.)
+     if e == "gif" || effectcraft_project::VIDEO_EXTENSIONS.contains(&e) {
+         Some("video")
++    } else if matches!(e, "html" | "htm") {
++        Some("video")
+     } else if IMAGE.contains(&e) {
+         Some("image")
+     } else if AUDIO.contains(&e) {
+diff --git a/crates/media/src/lib.rs b/crates/media/src/lib.rs
+index 14d8e7b..d36577f 100644
+--- a/crates/media/src/lib.rs
++++ b/crates/media/src/lib.rs
+@@ -26,6 +26,7 @@ mod exr_index;
+ mod exr_planes;
+ mod exr_read;
+ mod gif_anim;
++pub mod html_media;
+ mod layered;
+ mod localize;
+ mod pcraft;
+@@ -127,6 +128,7 @@ pub const STILL_EXTENSIONS: &[&str] = &[
+ /// File extensions recognised as audio-only files.
+ pub const AUDIO_EXTENSIONS: &[&str] = craft_media_source::AUDIO_EXTENSIONS;
+ pub use effectcraft_project::VIDEO_EXTENSIONS;
++pub use html_media::HTML_EXTENSIONS;
+ 
+ /// File extensions recognised as 3D models (Advanced 3D model layers).
+ pub const MODEL_EXTENSIONS: &[&str] = &["gltf", "glb", "obj", "stl", "fbx"];
+@@ -138,6 +140,7 @@ pub fn is_importable(path: &std::path::Path) -> bool {
+         || STILL_EXTENSIONS.contains(&ext.as_str())
+         || AUDIO_EXTENSIONS.contains(&ext.as_str())
+         || VIDEO_EXTENSIONS.contains(&ext.as_str())
++        || HTML_EXTENSIONS.contains(&ext.as_str())
+         || dpx::EXTENSIONS.contains(&ext.as_str())
+ }
+ 
+diff --git a/crates/media/src/pool.rs b/crates/media/src/pool.rs
+index 0dc1f5e..b8065b7 100644
+--- a/crates/media/src/pool.rs
++++ b/crates/media/src/pool.rs
+@@ -956,6 +956,7 @@ impl MediaPool {
+         c.forgets = c.forgets.wrapping_add(1);
+         drop(c);
+         crate::exr_planes::forget(path);
++        crate::html_media::forget(path);
+     }
+ 
+     /// Provide the contents of `path` from memory (used instead of the file system; web builds).
+@@ -1822,6 +1823,10 @@ impl Inner {
+         if let Some(img) = crate::layered::decode(path, &bytes, footage, op)? {
+             return Ok(img);
+         }
++        if crate::html_media::sniff(path, &bytes) {
++            let img = crate::html_media::decode_still(path, &bytes)?;
++            return Ok(dynamic_to_image(&img, op));
++        }
+         // (an OpenEXR compression the decoder lacks came out transparent or as a missing
+         // channel error)
+         if path.to_ascii_lowercase().ends_with(".exr")
+@@ -1859,6 +1864,11 @@ impl Inner {
+                 let frame = anim.frame_at(Tick(mt.0)).ok_or_else(|| MediaError::Decode(format!("{path}: no frames")))?;
+                 Ok(f32(dynamic_to_image(frame, op)))
+             }
++            Some(mt) if crate::html_media::is_html_video(footage) => {
++                let bytes = self.read(path).ok();
++                let img = crate::html_media::decode_video_frame(footage, Tick(mt.0), bytes.as_deref())?;
++                Ok(f32(dynamic_to_image(&img, op)))
++            }
+             Some(mt) => {
+                 let opened = source.map_or_else(|| self.opened(path), |slot| self.opened_in(path, slot));
+                 let Opened { src, turn, .. } = opened.ok_or_else(|| MediaError::Io(format!("{path}: cannot open")))?;
+diff --git a/crates/media/src/probe.rs b/crates/media/src/probe.rs
+index c5c861a..8d5f316 100644
+--- a/crates/media/src/probe.rs
++++ b/crates/media/src/probe.rs
+@@ -115,6 +115,9 @@ pub fn probe_bytes(path: &str, bytes: Arc<[u8]>) -> Result<Footage> {
+     if let Some(f) = crate::layered::probe(path, &bytes)? {
+         return Ok(f);
+     }
++    if crate::html_media::sniff(path, &bytes) {
++        return Ok(crate::html_media::probe(path, &bytes));
++    }
+     if crate::MODEL_EXTENSIONS.contains(&ext_of(Path::new(path)).as_str()) {
+         return probe_model(path, &bytes, &|_| None);
+     }
+diff --git a/crates/media/src/stream.rs b/crates/media/src/stream.rs
+index 0de9b42..086588d 100644
+--- a/crates/media/src/stream.rs
++++ b/crates/media/src/stream.rs
+@@ -74,6 +74,9 @@ impl MediaSource {
+ 
+ /// Open an in-memory movie/audio source, trying migrated `craft-media-source` routes first.
+ pub(crate) fn open_bytes(name: &str, bytes: Arc<[u8]>) -> Result<MediaSource> {
++    if crate::html_media::sniff(name, &bytes) {
++        return Ok(MediaSource::Film(Arc::new(crate::html_media::HtmlAudioSource::open(name, &bytes)?)));
++    }
+     if let Some(res) = crate::craft_source::open_bytes(name, bytes.clone()) {
+         return res.map(MediaSource::Craft).map_err(MediaError::from);
+     }
+@@ -169,6 +172,14 @@ fn name_of(path: &Path) -> String {
+ /// With the file's identity as opened.
+ #[cfg(any(unix, windows))]
+ pub(crate) fn open_source(path: &Path) -> Option<(Result<MediaSource>, FileStamp)> {
++    if crate::html_media::is_html_path(path) {
++        let meta = std::fs::metadata(path).ok()?;
++        let stamp = FileStamp::of_metadata(&meta);
++        let bytes = crate::read_regular_file(path).ok()?;
++        let res = crate::html_media::HtmlAudioSource::open(&path.to_string_lossy(), &bytes)
++            .map(|s| MediaSource::Film(Arc::new(s)));
++        return Some((res, stamp));
++    }
+     let reader = Arc::new(FileReader::open(path).ok()?);
+     let stamp = reader.stamp;
+     let name = name_of(path);
+diff --git a/crates/ui-egui/src/menus/frontend.rs b/crates/ui-egui/src/menus/frontend.rs
+index bca0ee1..ba5c9c3 100644
+--- a/crates/ui-egui/src/menus/frontend.rs
++++ b/crates/ui-egui/src/menus/frontend.rs
+@@ -715,7 +715,7 @@ pub(super) fn file_dialog(app: &mut EffectcraftApp, id: &str, params: &Value) ->
+     // Importable files besides movies.
+     const MEDIA: &[&str] = &[
+         "png", "jpg", "jpeg", "gif", "webp", "tif", "tiff", "bmp", "exr", "dpx", "cin", "wav", "aif", "aiff", "mp3", "flac", "ogg", "opus", "svg", "pdf", "ai",
+-        "eps", "epsf", "epsi", "psd", "psb", "pcraft", "tga", "hdr", "gltf", "glb", "obj", "stl", "fbx", "json", "csv", "tsv",
++        "eps", "epsf", "epsi", "psd", "psb", "pcraft", "tga", "hdr", "gltf", "glb", "obj", "stl", "fbx", "json", "csv", "tsv", "html", "htm",
+     ];
+     // VectorCraft documents, read through the PDF they carry.
+     let media = [MEDIA, &["vectorcraft"]].concat();

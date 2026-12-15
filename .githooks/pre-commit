@@ -20,7 +20,7 @@ for f in $staged; do
             echo "[pre-commit] BLOCKED: '$f' is inside a local/dist folder and must not be committed." >&2
             exit 1
             ;;
-        development/*/*-new.exe|development/*/*-[0-9][0-9][0-9][0-9][0-9][0-9].exe|development/*/soundcraft-47.exe|development/*/soundcraft-47-*.exe)
+        development/*/*-new.exe|development/*/*-[0-9][0-9][0-9][0-9][0-9][0-9].exe|development/*/soundcraft-47.exe|development/*/soundcraft-47-*.exe|development/*/filmcraft-47.exe|development/*/filmcraft-47-*.exe|development/*/effectcraft-47.exe|development/*/effectcraft-47-*.exe)
             echo "[pre-commit] BLOCKED: '$f' uses a forbidden fallback/generic name." >&2
             echo "  Use exact versioned name: '<EditionName> v<version>.exe' (e.g. 'SoundCraft 47 v0.21.0-47.2.exe')." >&2
             exit 1
@@ -35,6 +35,7 @@ for app_dir in development/*/; do
     case "$app_dir" in
         development/_template/) continue ;;
     esac
+    git -c core.quotepath=false diff --cached --quiet -- "$app_dir" && continue
 
     # List top-level .exe files that will exist in this commit (handles spaces safely via newline IFS)
     OLD_IFS=$IFS
@@ -45,6 +46,15 @@ for app_dir in development/*/; do
     first_exe=""
     for exe in $exes; do
         [ -n "$exe" ] || continue
+        # Block any staged .exe >= 99 MB (GitHub hard limit is 100 MB per git blob)
+        if [ -f "$exe" ]; then
+            sz=$(wc -c < "$exe" | tr -d '[:space:]')
+            if [ -n "$sz" ] && [ "$sz" -ge 100000000 ]; then
+                echo "[pre-commit] BLOCKED: '$exe' is $sz bytes (>= 100 MB GitHub blob limit)." >&2
+                echo "  Publish large binaries on GitHub Releases and keep them locally via .gitignore." >&2
+                exit 1
+            fi
+        fi
         # Ignore any nested paths (only direct children of development/<app>/)
         rel="${exe#$app_dir}"
         case "$rel" in
@@ -64,7 +74,23 @@ for app_dir in development/*/; do
 
     if [ "$count" -eq 1 ] && [ -f "${app_dir}config.json" ]; then
         edition=$(sed -n 's/.*"edition_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "${app_dir}config.json" | head -n 1)
+        if [ -z "$edition" ]; then
+            edition=$(sed -n 's/.*"app_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "${app_dir}config.json" | head -n 1)
+        fi
         ver=$(sed -n 's/.*"soundcraft47_version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "${app_dir}config.json" | head -n 1)
+        if [ -z "$ver" ]; then
+            ver=$(sed -n 's/.*"filmcraft47_version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "${app_dir}config.json" | head -n 1)
+        fi
+        if [ -z "$ver" ]; then
+            ver=$(sed -n 's/.*"effectcraft47_version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "${app_dir}config.json" | head -n 1)
+        fi
+        if [ -z "$ver" ]; then
+            up_ver=$(sed -n 's/.*"upstream_version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "${app_dir}config.json" | head -n 1)
+            patch_rev=$(sed -n 's/.*"patch_revision"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p' "${app_dir}config.json" | head -n 1)
+            if [ -n "$up_ver" ] && [ -n "$patch_rev" ]; then
+                ver="${up_ver}-47.${patch_rev}"
+            fi
+        fi
         if [ -n "$edition" ] && [ -n "$ver" ]; then
             expected="${edition} v${ver}.exe"
             if [ "$first_exe" != "$expected" ]; then

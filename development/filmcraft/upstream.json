@@ -1,0 +1,198 @@
+{
+  "schema_version": "1.1",
+  "app_name": "filmcraft",
+  "edition_name": "FilmCraft 47",
+  "filmcraft47_version": "0.21.1-47.2",
+  "versioning_scheme": "<upstream_semver>-47.<patch_revision> (Git tag: filmcraft-v<upstream_semver>-47.<patch_revision>; binary: FilmCraft 47 v<upstream_semver>-47.<patch_revision>.exe)",
+  "binary_policy": {
+    "location": "development/filmcraft/FilmCraft 47 v0.21.1-47.2.exe",
+    "exact_name_pattern": "<edition_name> v<filmcraft47_version>.exe",
+    "single_latest_only": true,
+    "delete_older_on_upgrade": true,
+    "replace_on_git_pull": true,
+    "sync_script": "scripts/Sync-LatestBinary.ps1",
+    "git_hooks_dir": ".githooks",
+    "forbidden_names": ["*-new.exe", "*-[0-9]{6}.exe", "filmcraft-47.exe", "filmcraft-47-*.exe"]
+  },
+  "upstream_repo": "https://github.com/storytold/filmcraft.git",
+  "upstream_branch": "main",
+  "tested_base_tag": "v0.21.1",
+  "tested_base_commit": "9edb9a5ab23a29b005b08f5a424a518af497aef3",
+  "local_clone_dir": "upstream_local",
+  "local_build_dir": "build_local",
+  "local_cargo_target_dir": "cargo_target_local",
+  "overlay_dir": "overlay",
+  "overlay_files": [
+    "crates/engine/src/custom_workflow.rs",
+    "crates/engine/src/custom_shortcuts.rs",
+    "crates/ui-egui/src/custom_ruler_zoom.rs",
+    "crates/ui-egui/src/custom_snap.rs",
+    "crates/ui-egui/src/custom_export.rs",
+    "crates/ui-egui/src/custom_windows.rs",
+    "crates/media/src/html_media.rs",
+    "assets/app-icon/icon.svg",
+    "assets/app-icon/filmcraft.ico",
+    "assets/app-icon/filmcraft-1024.png",
+    "assets/app-icon/filmcraft-macos-512.png",
+    "assets/app-icon/hicolor/16x16/apps/ai.storyteller.filmcraft.png",
+    "assets/app-icon/hicolor/32x32/apps/ai.storyteller.filmcraft.png",
+    "assets/app-icon/hicolor/48x48/apps/ai.storyteller.filmcraft.png",
+    "assets/app-icon/hicolor/64x64/apps/ai.storyteller.filmcraft.png",
+    "assets/app-icon/hicolor/128x128/apps/ai.storyteller.filmcraft.png",
+    "assets/app-icon/hicolor/256x256/apps/ai.storyteller.filmcraft.png",
+    "assets/app-icon/hicolor/512x512/apps/ai.storyteller.filmcraft.png",
+    "assets/app-icon/hicolor/1024x1024/apps/ai.storyteller.filmcraft.png"
+  ],
+  "patches": [
+    {
+      "file": "patches/001_ruler_drag_zoom.patch",
+      "purpose": "Studio One-style 2D time-pinned vertical ruler drag zoom in Timeline keeping the clicked timestamp anchored horizontally under the cursor.",
+      "target_files": [
+        "crates/ui-egui/src/lib.rs",
+        "crates/ui-egui/src/panels/timeline.rs"
+      ],
+      "overlay_files": [
+        "crates/ui-egui/src/custom_ruler_zoom.rs"
+      ],
+      "verify_hint": "cargo test -p filmcraft-ui-egui --lib custom_ruler_zoom"
+    },
+    {
+      "file": "patches/002_magnetic_clip_snap.patch",
+      "purpose": "Magnetic Clip Snap toggle (Sequence menu / Alt+Shift+S) paired with bright cyan vertical snap alignment guides during active clip drag previews.",
+      "target_files": [
+        "crates/ui-egui/src/lib.rs",
+        "crates/ui-egui/src/menus.rs",
+        "crates/ui-egui/src/panels/timeline.rs",
+        "crates/ui-egui/src/panels/timeline/preview.rs"
+      ],
+      "overlay_files": [
+        "crates/ui-egui/src/custom_snap.rs"
+      ],
+      "verify_hint": "cargo test -p filmcraft-ui-egui --lib custom_snap"
+    },
+    {
+      "file": "patches/003_custom_workflow_commands.patch",
+      "purpose": "Add timeline.selectFromClipToEnd, timeline.selectFromClipToStart, sequence.removeGapsSelected, export.quickWorkArea, and sticky per-session Export Range memory.",
+      "target_files": [
+        "crates/engine/src/lib.rs",
+        "crates/engine/src/commands.rs",
+        "crates/ui-egui/src/lib.rs",
+        "crates/ui-egui/src/menus.rs",
+        "crates/ui-egui/src/panels/export_mode.rs",
+        "crates/ui-egui/src/panels/export_mode/preview.rs"
+      ],
+      "overlay_files": [
+        "crates/engine/src/custom_workflow.rs",
+        "crates/ui-egui/src/custom_export.rs"
+      ],
+      "verify_hint": "cargo test -p filmcraft-engine --lib custom_workflow && cargo test -p filmcraft-ui-egui --lib custom_export"
+    },
+    {
+      "file": "patches/004_multimonitor_windows.patch",
+      "purpose": "Enable float-on-empty-drop for multi-monitor panels plus window.toggleFloatActivePanel (Alt+Shift+F) and window.cycleFloatingFocus (Alt+F6).",
+      "target_files": [
+        "crates/ui-egui/src/lib.rs",
+        "crates/ui-egui/src/dock_ui.rs",
+        "crates/ui-egui/src/menus.rs"
+      ],
+      "overlay_files": [
+        "crates/ui-egui/src/custom_windows.rs"
+      ],
+      "verify_hint": "cargo test -p filmcraft-ui-egui --lib custom_windows"
+    },
+    {
+      "file": "patches/005_user_shortcuts.patch",
+      "purpose": "Add selectable built-in FilmCraft 47 shortcut preset atop Premiere Pro Compatible without clashing with Premiere defaults (P stays Pen Tool) plus portable override path helper.",
+      "target_files": [
+        "crates/engine/src/lib.rs",
+        "crates/engine/src/shortcuts.rs"
+      ],
+      "overlay_files": [
+        "crates/engine/src/custom_shortcuts.rs"
+      ],
+      "verify_hint": "cargo test -p filmcraft-engine --lib custom_shortcuts"
+    },
+    {
+      "file": "patches/006_branding_47.patch",
+      "purpose": "Brand application title, Help > About FilmCraft 47, Windows PE metadata, and version output as FilmCraft 47 (0.21.1-47.2) paired with the 47 icon overlay.",
+      "target_files": [
+        "apps/filmcraft/build.rs",
+        "crates/ui-egui/src/os_window.rs",
+        "crates/ui-egui/src/menus.rs",
+        "crates/ui-egui/src/panels/about.rs"
+      ],
+      "overlay_files": [
+        "assets/app-icon/filmcraft.ico",
+        "assets/app-icon/hicolor/256x256/apps/ai.storyteller.filmcraft.png"
+      ],
+      "verify_hint": "cargo test -p filmcraft-ui-egui --lib os_window"
+    },
+    {
+      "file": "patches/007_thin_orange_borders_and_monitors.patch",
+      "purpose": "Enforce crisp 1px orange (#FF8C00) chrome/panel/viewport borders and minimal 1px pane gap across all docked and floating windows plus DPI-aware multi-monitor panel movement (window.moveToNextMonitor / Alt+F7).",
+      "target_files": [
+        "crates/ui-egui/src/appearance.rs",
+        "crates/ui-egui/src/dock_ui.rs",
+        "crates/ui-egui/src/framework.rs",
+        "crates/ui-egui/src/menus.rs",
+        "crates/ui-egui/src/sizes.json",
+        "crates/ui-egui/src/app/frame.rs"
+      ],
+      "overlay_files": [
+        "crates/engine/src/custom_shortcuts.rs",
+        "crates/ui-egui/src/custom_windows.rs"
+      ],
+      "verify_hint": "cargo test -p filmcraft-ui-egui --lib custom_windows && cargo test -p filmcraft-ui-egui --lib appearance::tests"
+    },
+    {
+      "file": "patches/008_html_media_input.patch",
+      "purpose": "Support HTML-MEDIA-1.0 (.html/.htm) timeline import as Still Image or timed Video with optional audio tracks (headless browser CDP + software fallback) and full path forwarding for relative local resources.",
+      "target_files": [
+        "crates/media/src/lib.rs",
+        "crates/engine/src/media_browser.rs",
+        "crates/engine/src/media_pool.rs",
+        "crates/ui-egui/src/app/files.rs",
+        "crates/ui-egui/src/panels/media_dialogs.rs",
+        "crates/ui-egui/src/panels/menu_commands.rs"
+      ],
+      "overlay_files": [
+        "crates/media/src/html_media.rs"
+      ],
+      "verify_hint": "cargo test -p filmcraft-media --lib html_media"
+    },
+    {
+      "file": "patches/009_external_editors_and_live_reload.patch",
+      "purpose": "Add Edit in SoundCraft / EffectCraft / PhotoCraft right below Edit Original with first-run executable picker, decoder/handle release, live 0.5s background watch polling even while external editor stays open or auto-reload is off, and instant cache/waveform/thumbnail refresh.",
+      "target_files": [
+        "crates/engine/src/media_pool.rs",
+        "crates/engine/src/media_watch.rs",
+        "crates/engine/src/project_tools.rs",
+        "crates/engine/src/project_tools/tests.rs",
+        "crates/engine/src/settings/prefs.rs",
+        "crates/ui-egui/src/app/frame.rs",
+        "crates/ui-egui/src/panels/menu_commands.rs",
+        "crates/ui-egui/src/panels/project_views.rs",
+        "crates/ui-egui/src/panels/timeline/menus.rs"
+      ],
+      "verify_hint": "cargo test -p filmcraft-engine --lib edit_in_external"
+    }
+  ],
+  "build_commands": [
+    ".\\check-patches.cmd",
+    ".\\build.cmd"
+  ],
+  "release_policy": {
+    "binary_storage": "Local Single-Latest-Binary in folder + GitHub Releases (.exe is 145.6 MB > 100 MB git limit so excluded from git index)",
+    "workflow_file": ".github/workflows/release-filmcraft-47.yml",
+    "tag_pattern": "filmcraft-v<upstream_semver>-47.<patch_revision>",
+    "artifacts": [
+      "FilmCraft 47 v<version>.exe",
+      "filmcraft-47-v<version>-win-x64.zip",
+      "SHA256SUMS.txt"
+    ]
+  },
+  "verify_commands": [
+    ".\\check-patches.cmd -Offline",
+    "powershell -NoProfile -ExecutionPolicy Bypass -File .\\apply-and-build.ps1 -Offline -Test -TestLib -SkipBuild -TestPackages filmcraft-media,filmcraft-engine,filmcraft-ui-egui"
+  ]
+}

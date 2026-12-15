@@ -1,0 +1,96 @@
+diff --git a/crates/engine/src/cmd/frontend.rs b/crates/engine/src/cmd/frontend.rs
+index 765476a..f1a59f1 100644
+--- a/crates/engine/src/cmd/frontend.rs
++++ b/crates/engine/src/cmd/frontend.rs
+@@ -69,6 +69,7 @@ pub fn specs() -> Vec<CommandSpec> {
+         fe!("view.snapToGrid", "Snap to Grid", ["View"], Some("Cmd+Shift+'"), "{value?}", always),
+         fe!("view.options", "View Options...", ["View"], Some("Cmd+Alt+U"), "{}", has_comp),
+         fe!("view.layerControls", "Show Layer Controls", ["View"], Some("Cmd+Shift+H"), "{value?}", always),
++        fe!("view.magneticLayerSnap", "Magnetic Layer Snap (47)", ["View"], Some("Alt+Shift+M"), "{value?}", always),
+         // macOS uses Control+Command+F for native full screen. On Windows and Linux,
+         // Cmd maps to Ctrl; the After Effects-style Ctrl+\ is window.maximizeApp.
+         fe!("view.fullScreen", "Enter Full Screen", ["View"], cfg!(target_os = "macos").then_some("Ctrl+Cmd+F"), "{}", always),
+diff --git a/crates/engine/src/menus.rs b/crates/engine/src/menus.rs
+index 367d507..d116576 100644
+--- a/crates/engine/src/menus.rs
++++ b/crates/engine/src/menus.rs
+@@ -1202,6 +1202,7 @@ View
+   ---
+   View Options... | view.options
+   Show Layer Controls | view.layerControls
++  Magnetic Layer Snap (47) | view.magneticLayerSnap
+   ---
+   Camera Settings... | layer.cameraSettings
+   Reset 3D View | view.reset3DView
+diff --git a/crates/ui-egui/src/lib.rs b/crates/ui-egui/src/lib.rs
+index 1b8fe79..4b8e149 100644
+--- a/crates/ui-egui/src/lib.rs
++++ b/crates/ui-egui/src/lib.rs
+@@ -29,6 +29,7 @@ pub mod color_picker;
+ pub mod control;
+ pub mod credits;
+ pub mod custom_ruler_zoom;
++pub mod custom_snap;
+ pub mod display_gpu;
+ pub mod dock;
+ pub mod dock_command;
+diff --git a/crates/ui-egui/src/menus/entries.rs b/crates/ui-egui/src/menus/entries.rs
+index 1887c0b..f4272e1 100644
+--- a/crates/ui-egui/src/menus/entries.rs
++++ b/crates/ui-egui/src/menus/entries.rs
+@@ -80,6 +80,7 @@ pub(crate) fn entry_checked(app: &EffectcraftApp, e: &MenuEntry) -> Option<bool>
+         "view.grid" => Some(v.grid),
+         "view.snapToGrid" => Some(v.snap_grid),
+         "view.layerControls" => Some(v.show_layer_controls),
++        "view.magneticLayerSnap" => Some(crate::custom_snap::is_magnetic_snap_enabled()),
+         "playback.cacheWhenIdle" => Some(app.ui.cache_when_idle),
+         "playback.audio" => Some(app.session.prefs.preview.active().include_audio),
+         "window.workspace" => Some(pstr("name").is_some_and(|n| n == app.ui.workspace)),
+diff --git a/crates/ui-egui/src/menus/frontend.rs b/crates/ui-egui/src/menus/frontend.rs
+index 6144072..6e16f06 100644
+--- a/crates/ui-egui/src/menus/frontend.rs
++++ b/crates/ui-egui/src/menus/frontend.rs
+@@ -623,6 +623,16 @@ pub fn frontend(app: &mut EffectcraftApp, ctx: &egui::Context, id: &str, p: Valu
+             }
+             json!({"revealed": found.len()})
+         }
++        "view.magneticLayerSnap" => {
++            let next = match p.get("value").and_then(Value::as_bool) {
++                Some(v) => {
++                    crate::custom_snap::set_magnetic_snap(v);
++                    v
++                }
++                None => crate::custom_snap::toggle_magnetic_snap(),
++            };
++            json!({ "magneticLayerSnap": next })
++        }
+         _ => return Err(format!("`{id}` is not a frontend command")),
+     })
+ }
+diff --git a/crates/ui-egui/src/panels/timeline.rs b/crates/ui-egui/src/panels/timeline.rs
+index 9102492..48419d0 100644
+--- a/crates/ui-egui/src/panels/timeline.rs
++++ b/crates/ui-egui/src/panels/timeline.rs
+@@ -3719,7 +3719,8 @@ fn layer_bar_drag(g: &mut Rw, rc: &RowCtx<'_>, bars: &BarResps, quick: bool) {
+         }
+         let id = egui::Id::unique(("bar-drag", layer.id.0, kind));
+         if resp.dragged() {
+-            let shift = ctx.input(|i| i.modifiers.shift);
++            let (shift, alt) = ctx.input(|i| (i.modifiers.shift, i.modifiers.alt));
++            let snap_on = crate::custom_snap::effective_snap(shift, alt);
+             // Moving or trimming a selected layer acts on the whole selection as it is when the
+             // drag starts; each layer trims from its own in/out point. A Shift-drag on an
+             // unselected bar adds it to the selection (`layer_bar_hits`) and moves them all.
+@@ -3740,7 +3741,11 @@ fn layer_bar_drag(g: &mut Rw, rc: &RowCtx<'_>, bars: &BarResps, quick: bool) {
+             };
+             let mut drag = ctx.data(|d| d.get_temp::<BarDrag>(id)).filter(|_| !resp.drag_started()).unwrap_or_else(start);
+             drag.px += f64::from(resp.drag_delta().x);
+-            let frames = bar_drag_frames(drag.px, g.tl.pps, g.tl.fd, &drag.ends, &drag.targets, shift);
++            let frames = bar_drag_frames(drag.px, g.tl.pps, g.tl.fd, &drag.ends, &drag.targets, snap_on);
++            if snap_on && let Some(target_t) = crate::custom_snap::find_snapped_target(drag.px, g.tl.pps, &drag.ends, &drag.targets) {
++                let gx = g.tl.tm.x(target_t);
++                crate::custom_snap::paint_cyan_snap_guide(&g.tl.p, g.tl.rows_rect, g.tl.ruler, gx, g.tl.graph_x0);
++            }
+             if frames != drag.sent {
+                 let d = frames.saturating_sub(drag.sent) as f64 * g.tl.fd;
+                 drag.sent = frames;

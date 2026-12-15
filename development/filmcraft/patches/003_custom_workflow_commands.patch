@@ -1,0 +1,121 @@
+diff --git a/crates/engine/src/commands.rs b/crates/engine/src/commands.rs
+index 910667b..710ffe2 100644
+--- a/crates/engine/src/commands.rs
++++ b/crates/engine/src/commands.rs
+@@ -4508,6 +4508,7 @@ fn build() -> Vec<CommandSpec> {
+     crate::project_tools::apply_layout(&mut v);
+     // Markers ▸ Add Colored Marker ▸ <color>, after the Add Marker commands
+     crate::marker_color_commands::insert(&mut v);
++    v.extend(crate::custom_workflow::commands());
+     v.shrink_to_fit();
+     v
+ }
+diff --git a/crates/engine/src/lib.rs b/crates/engine/src/lib.rs
+index 2275e35..32d11b5 100644
+--- a/crates/engine/src/lib.rs
++++ b/crates/engine/src/lib.rs
+@@ -16,6 +16,7 @@ pub mod captions;
+ pub mod clip_ops;
+ pub mod color;
+ pub mod commands;
++pub mod custom_workflow;
+ pub mod demo;
+ pub mod doc_path;
+ pub mod dolby_vision;
+diff --git a/crates/ui-egui/src/lib.rs b/crates/ui-egui/src/lib.rs
+index 93961a1..9161d14 100644
+--- a/crates/ui-egui/src/lib.rs
++++ b/crates/ui-egui/src/lib.rs
+@@ -52,6 +52,7 @@ pub mod appearance;
+ pub mod automation;
+ pub mod control;
+ pub mod control_holds;
++pub mod custom_export;
+ pub mod custom_ruler_zoom;
+ pub mod custom_snap;
+ pub mod dock;
+diff --git a/crates/ui-egui/src/menus.rs b/crates/ui-egui/src/menus.rs
+index b7cdd54..346a31f 100644
+--- a/crates/ui-egui/src/menus.rs
++++ b/crates/ui-egui/src/menus.rs
+@@ -41,6 +41,7 @@ pub const UI_COMMANDS: &[UiCommand] = &[
+     uic!("timeline.videoNames", "Show Video Names", [], None),
+     uic!("timeline.audioNames", "Show Audio Names", [], None),
+     uic!("timeline.magneticSnap", "Magnetic Snap Guide (47)", ["Sequence"], Some("Alt+Shift+S")),
++    uic!("export.quickWorkArea", "Quick Export Work Area (47)", ["File"], Some("Alt+Shift+E")),
+     uic!("window.restoreWorkspace", "Restore Workspace", [], None),
+     uic!("app.language.english", "English", ["Edit", "Language"], None),
+     // Alphabetical by the language's own name after English. Settings ▸ General ▸ Interface
+@@ -1300,6 +1301,9 @@ fn route_command(
+         let enabled = crate::custom_snap::toggle_magnetic_snap();
+         return Ok(json!({"magneticSnap": enabled}));
+     }
++    if id == "export.quickWorkArea" {
++        return crate::custom_export::quick_export_work_area(app);
++    }
+     if id == "view.appearanceMode.next" {
+         crate::panels::settings::cycle_appearance(app, ctx);
+         return Ok(json!({"appearanceMode": app.session.prefs.appearance.appearance_mode}));
+diff --git a/crates/ui-egui/src/panels/export_mode.rs b/crates/ui-egui/src/panels/export_mode.rs
+index 1eac4be..4a68b58 100644
+--- a/crates/ui-egui/src/panels/export_mode.rs
++++ b/crates/ui-egui/src/panels/export_mode.rs
+@@ -75,6 +75,10 @@ pub struct ExportUi {
+     /// The preset picker's state.
+     #[serde(skip)]
+     picker: craft::ui::patterns::presets::PresetState<craft::ui::patterns::presets::PresetKey<settings::PresetCopy>>,
++    #[serde(skip)]
++    pub sticky_range: Option<String>,
++    #[serde(skip)]
++    pub sticky_custom: Option<(f64, f64)>,
+ }
+ /// A text value that cannot be committed blank.
+ #[derive(Clone)]
+@@ -103,6 +107,8 @@ impl ExportUi {
+         self.queue_selection = old.queue_selection;
+         self.manager_dialog = old.manager_dialog;
+         self.picker = old.picker;
++        self.sticky_range = old.sticky_range;
++        self.sticky_custom = old.sticky_custom;
+     }
+ }
+ 
+@@ -126,6 +132,8 @@ impl Default for ExportUi {
+             queue_selection: Default::default(),
+             manager_dialog: None,
+             picker: Default::default(),
++            sticky_range: None,
++            sticky_custom: None,
+         }
+     }
+ }
+@@ -186,6 +194,9 @@ fn sync_sequence(app: &mut FilmcraftApp) {
+     if app.ui.export.range_for != now {
+         app.ui.export.range_for = now;
+         app.ui.export.range = if marks.0.is_some() || marks.1.is_some() { "inOut" } else { "entire" }.into();
++        if marks.0.is_none() && marks.1.is_none() {
++            crate::custom_export::apply_sticky_range(app);
++        }
+     }
+ }
+ 
+diff --git a/crates/ui-egui/src/panels/export_mode/preview.rs b/crates/ui-egui/src/panels/export_mode/preview.rs
+index 61d36bb..810ea4e 100644
+--- a/crates/ui-egui/src/panels/export_mode/preview.rs
++++ b/crates/ui-egui/src/panels/export_mode/preview.rs
+@@ -280,6 +280,7 @@ fn preview_details(
+         Text::new(tl!("Range")).show(ui);
+         if let Some(i) = Select::new(tl!("Range"), Bind::given(current), &entries).enabled(!locked).automation_key("export.range").show(ui).value().copied() {
+             ex.range = RANGES[i].0.into();
++            crate::custom_export::record_export_ui(ex);
+         }
+         if ex.range == "custom" {
+             let (mut start, mut end) = (Some(ex.custom_start), Some(ex.custom_end));
+@@ -300,6 +301,7 @@ fn preview_details(
+             // An emptied field keeps the last time.
+             ex.custom_start = start.unwrap_or(ex.custom_start);
+             ex.custom_end = end.unwrap_or(ex.custom_end);
++            crate::custom_export::record_export_ui(ex);
+         }
+         let (start, end) = range_ticks(ex, q);
+         let span = filmcraft_time::TimeRange::from_bounds(start, end);

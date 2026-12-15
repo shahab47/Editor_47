@@ -1,0 +1,631 @@
+diff --git a/crates/automation/src/confine.rs b/crates/automation/src/confine.rs
+index 1132a05..1e4898b 100644
+--- a/crates/automation/src/confine.rs
++++ b/crates/automation/src/confine.rs
+@@ -69,6 +69,9 @@ const REFUSED: &[&str] = &[
+     "help.revealLogFile",
+     // Hands the footage file to the platform's default application.
+     "edit.editOriginal",
++    "edit.editInSoundcraft",
++    "edit.editInEffectcraft",
++    "edit.editInPhotocraft",
+     "file.autoSave",
+     // The Plug-in Library downloads code, installs it to load at start-up and reads `file://` catalogs.
+     "library.refresh",
+diff --git a/crates/engine/src/cmd.rs b/crates/engine/src/cmd.rs
+index 0c398f6..85d1783 100644
+--- a/crates/engine/src/cmd.rs
++++ b/crates/engine/src/cmd.rs
+@@ -18,7 +18,7 @@ pub(crate) mod comp_more;
+ pub mod content_fill;
+ mod create;
+ pub mod custom_workflow;
+-mod edit;
++pub mod edit;
+ mod effect;
+ pub use effect::{CryptoCoverage, CryptoProbeJob, PLUGINS_DIR};
+ pub(crate) use effect::{CryptoProbeSlot, crypto_coverage, crypto_probe_job, crypto_probe_ready, keep_crypto_probe, kept_crypto_probe, moves};
+diff --git a/crates/engine/src/cmd/edit.rs b/crates/engine/src/cmd/edit.rs
+index fd577d6..4c31110 100644
+--- a/crates/engine/src/cmd/edit.rs
++++ b/crates/engine/src/cmd/edit.rs
+@@ -2,7 +2,7 @@
+ 
+ use effectcraft_color::Label;
+ use effectcraft_keyframe::Value as KV;
+-use effectcraft_project::{Comp, Expression, ItemId, ItemKind, Layer, LayerId, LayerSource, TrackMatte};
++use effectcraft_project::{Comp, Expression, Footage, FootageKind, ItemId, ItemKind, Layer, LayerId, LayerSource, TrackMatte};
+ use effectcraft_time::Tick;
+ use serde_json::{Value, json};
+ 
+@@ -915,7 +915,7 @@ pub(crate) fn disk_stats(s: &mut Session, _: &Value) -> Result<Value> {
+ }
+ 
+ /// Path of the footage behind the selected layer or project item.
+-fn original_path(s: &Session) -> Option<String> {
++fn original_footage(s: &Session) -> Option<&Footage> {
+     let comp = s.active_comp();
+     let from_layer = s.state.selected_layers.first().and_then(|l| comp?.layer(*l)).and_then(|l| match l.source {
+         LayerSource::Footage { item } => Some(item),
+@@ -923,11 +923,144 @@ fn original_path(s: &Session) -> Option<String> {
+     });
+     let item = from_layer.or_else(|| s.state.project_selection.first().copied())?;
+     match &s.project.item(item)?.kind {
+-        ItemKind::Footage(f) if !f.path.is_empty() => Some(f.path.clone()),
++        ItemKind::Footage(f) if !f.path.is_empty() => Some(f),
+         _ => None,
+     }
+ }
+ 
++fn original_path(s: &Session) -> Option<String> {
++    original_footage(s).map(|f| f.path.clone())
++}
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum ExternalEditor {
++    SoundCraft,
++    EffectCraft,
++    PhotoCraft,
++}
++
++impl ExternalEditor {
++    pub fn from_command(id: &str) -> Option<Self> {
++        match id {
++            "edit.editInSoundcraft" => Some(Self::SoundCraft),
++            "edit.editInEffectcraft" => Some(Self::EffectCraft),
++            "edit.editInPhotocraft" => Some(Self::PhotoCraft),
++            _ => None,
++        }
++    }
++
++    pub fn command_id(self) -> &'static str {
++        match self {
++            Self::SoundCraft => "edit.editInSoundcraft",
++            Self::EffectCraft => "edit.editInEffectcraft",
++            Self::PhotoCraft => "edit.editInPhotocraft",
++        }
++    }
++
++    pub fn supports(self, f: &Footage) -> bool {
++        match self {
++            Self::SoundCraft => f.kind == FootageKind::Audio || f.has_audio || crate::media_browser::kind_of(&f.path) == Some("audio"),
++            Self::EffectCraft => matches!(f.kind, FootageKind::Video | FootageKind::Sequence),
++            Self::PhotoCraft => f.kind == FootageKind::Still,
++        }
++    }
++
++    fn mismatch_error(self) -> &'static str {
++        match self {
++            Self::SoundCraft => "select an audio item or a layer with audio",
++            Self::EffectCraft => "select a video or image-sequence footage item or layer",
++            Self::PhotoCraft => "select a still image footage item or layer",
++        }
++    }
++
++    fn saved_path(self, s: &Session) -> &str {
++        match self {
++            Self::SoundCraft => &s.prefs.general.soundcraft_path,
++            Self::EffectCraft => &s.prefs.general.effectcraft_path,
++            Self::PhotoCraft => &s.prefs.general.photocraft_path,
++        }
++    }
++
++    fn set_saved_path(self, s: &mut Session, path: String) {
++        match self {
++            Self::SoundCraft => s.prefs.general.soundcraft_path = path,
++            Self::EffectCraft => s.prefs.general.effectcraft_path = path,
++            Self::PhotoCraft => s.prefs.general.photocraft_path = path,
++        }
++    }
++}
++
++fn valid_executable(path: &str) -> bool {
++    let p = std::path::Path::new(path.trim());
++    !path.trim().is_empty() && (p.is_file() || (cfg!(target_os = "macos") && path.ends_with(".app") && p.is_dir()))
++}
++
++fn has_external_target(s: &Session, editor: ExternalEditor) -> std::result::Result<(), String> {
++    let Some(f) = original_footage(s) else {
++        return Err("select a footage item or layer".into());
++    };
++    if editor.supports(f) { Ok(()) } else { Err(editor.mismatch_error().into()) }
++}
++
++fn has_soundcraft_target(s: &Session) -> std::result::Result<(), String> {
++    has_external_target(s, ExternalEditor::SoundCraft)
++}
++
++fn has_effectcraft_target(s: &Session) -> std::result::Result<(), String> {
++    has_external_target(s, ExternalEditor::EffectCraft)
++}
++
++fn has_photocraft_target(s: &Session) -> std::result::Result<(), String> {
++    has_external_target(s, ExternalEditor::PhotoCraft)
++}
++
++/// Returns `Ok(true)` when a UI caller should ask the user for the external editor `.exe` before running `id`.
++pub fn needs_external_app_path(s: &Session, id: &str, force_choose: bool) -> std::result::Result<bool, String> {
++    let Some(editor) = ExternalEditor::from_command(id) else {
++        return Ok(false);
++    };
++    has_external_target(s, editor)?;
++    Ok(force_choose || !valid_executable(editor.saved_path(s)))
++}
++
++fn edit_in_external(s: &mut Session, params: &Value, editor: ExternalEditor) -> Result<Value> {
++    let cmd = editor.command_id();
++    let Some(f) = original_footage(s) else {
++        return Err(super::bad(cmd, "select a footage item or layer"));
++    };
++    if !editor.supports(f) {
++        return Err(super::bad(cmd, editor.mismatch_error()));
++    }
++    let stored = f.path.clone();
++    let resolved = s.stored_path(&stored).map_err(|why| super::bad(cmd, crate::doc_path::refusal(&stored, why)))?;
++    let path = resolved.to_string_lossy().into_owned();
++    openable_original(&path).map_err(|e| super::bad(cmd, e))?;
++
++    let exe = if let Some(p) = params.get("appPath").and_then(Value::as_str).map(str::trim).filter(|p| !p.is_empty()) {
++        if !valid_executable(p) {
++            return Err(super::bad(cmd, format!("chosen application does not exist: {p}")));
++        }
++        let chosen = p.to_string();
++        editor.set_saved_path(s, chosen.clone());
++        let _ = s.save_prefs();
++        chosen
++    } else {
++        let saved = editor.saved_path(s).trim().to_string();
++        if !valid_executable(&saved) {
++            return Err(super::bad(cmd, "configure the external editor executable first"));
++        }
++        saved
++    };
++
++    // Release any open reader locks on this asset and enable fast live-reload polling while the external app is open.
++    crate::footage::footage_reload::watch_external_path(&stored);
++    crate::footage::footage_reload::watch_external_path(&path);
++    let paths = std::collections::BTreeSet::from([stored, path.clone()]);
++    crate::footage::footage_reload::forget_media(s, &paths);
++    s.events.push(crate::Event::OpenInApp { app: exe.clone(), path: path.clone() });
++    Ok(json!({ "app": exe, "path": path }))
++}
++
+ /// Whether Edit Original may hand `path` to the system's default app: a regular file (after
+ /// following links) whose name, and the name it links to, have a media extension the footage
+ /// importer takes. Anything else (a folder or app bundle, a script, a shortcut) is refused.
+@@ -1049,6 +1182,33 @@ pub fn specs() -> Vec<CommandSpec> {
+         cmd!("edit.purge", "Purge", [], None, "{what?: all|memoryAndDisk|memory|disk|3d|image|snapshot}", always, purge_caches),
+         crate::query!("cache.diskStats", "Disk Cache Statistics", "{}", disk_stats),
+         cmd!("edit.editOriginal", "Edit Original...", ["Edit"], Some("Cmd+E"), "{}", has_selected_footage, edit_original),
++        cmd!(
++            "edit.editInSoundcraft",
++            "Edit in SoundCraft...",
++            ["Edit"],
++            None,
++            "{appPath?, chooseApp?}",
++            has_soundcraft_target,
++            |s, p| edit_in_external(s, p, ExternalEditor::SoundCraft)
++        ),
++        cmd!(
++            "edit.editInEffectcraft",
++            "Edit in EffectCraft...",
++            ["Edit"],
++            None,
++            "{appPath?, chooseApp?}",
++            has_effectcraft_target,
++            |s, p| edit_in_external(s, p, ExternalEditor::EffectCraft)
++        ),
++        cmd!(
++            "edit.editInPhotocraft",
++            "Edit in PhotoCraft...",
++            ["Edit"],
++            None,
++            "{appPath?, chooseApp?}",
++            has_photocraft_target,
++            |s, p| edit_in_external(s, p, ExternalEditor::PhotoCraft)
++        ),
+         crate::query!(
+             "edit.history.list",
+             "History",
+@@ -1174,4 +1334,62 @@ mod tests {
+         assert!(s.execute("edit.editOriginal", json!({})).is_err());
+         assert!(!s.drain_events().iter().any(|e| matches!(e, crate::Event::OpenUrl(_))));
+     }
++
++    #[test]
++    fn edit_in_external_editors_save_exe_and_emit_launch_event() {
++        use effectcraft_color::Label;
++        use effectcraft_project::{Footage, FootageKind, ItemKind};
++        let d = tmp("edit-external-editors");
++        let audio = d.join("track.wav");
++        let video = d.join("clip.mp4");
++        let still = d.join("frame.png");
++        let exe = d.join("SoundCraft.exe");
++        for f in [&audio, &video, &still, &exe] {
++            std::fs::write(f, b"").unwrap();
++        }
++        let mut s = crate::Session::default();
++        let aid = s
++            .edit("add", None, |p, _| {
++                let f = Footage { path: audio.to_string_lossy().into_owned(), kind: FootageKind::Audio, has_audio: true, ..Default::default() };
++                Ok(p.add_item("audio", Label::Green, None, ItemKind::Footage(f)))
++            })
++            .unwrap();
++        let sid = s
++            .edit("add", None, |p, _| {
++                let f = Footage { path: still.to_string_lossy().into_owned(), kind: FootageKind::Still, has_video: true, ..Default::default() };
++                Ok(p.add_item("still", Label::Aqua, None, ItemKind::Footage(f)))
++            })
++            .unwrap();
++        let vid = s
++            .edit("add", None, |p, _| {
++                let f = Footage { path: video.to_string_lossy().into_owned(), kind: FootageKind::Video, has_video: true, has_audio: false, ..Default::default() };
++                Ok(p.add_item("video", Label::Blue, None, ItemKind::Footage(f)))
++            })
++            .unwrap();
++
++        // Still image rejects SoundCraft and EffectCraft, accepts PhotoCraft (needs exe first).
++        s.state.project_selection = vec![sid];
++        assert!(!s.is_enabled("edit.editInSoundcraft"));
++        assert!(!s.is_enabled("edit.editInEffectcraft"));
++        assert!(s.is_enabled("edit.editInPhotocraft"));
++        assert!(super::needs_external_app_path(&s, "edit.editInPhotocraft", false).unwrap());
++
++        // Audio enables SoundCraft, prompts for exe path first, then stores & reuses it cleanly.
++        s.state.project_selection = vec![aid];
++        assert!(s.is_enabled("edit.editInSoundcraft"));
++        assert!(!s.is_enabled("edit.editInEffectcraft"));
++        assert!(!s.is_enabled("edit.editInPhotocraft"));
++        assert!(super::needs_external_app_path(&s, "edit.editInSoundcraft", false).unwrap());
++
++        s.drain_events();
++        s.execute("edit.editInSoundcraft", json!({"appPath": exe.to_string_lossy()})).unwrap();
++        assert_eq!(s.prefs.general.soundcraft_path, exe.to_string_lossy());
++        assert!(!super::needs_external_app_path(&s, "edit.editInSoundcraft", false).unwrap());
++        assert!(s.drain_events().iter().any(|e| matches!(e, crate::Event::OpenInApp { app, path } if app == &exe.to_string_lossy() && path == &audio.to_string_lossy())));
++
++        // Video enables EffectCraft.
++        s.state.project_selection = vec![vid];
++        assert!(s.is_enabled("edit.editInEffectcraft"));
++        assert!(!s.is_enabled("edit.editInSoundcraft"));
++    }
+ }
+diff --git a/crates/engine/src/event.rs b/crates/engine/src/event.rs
+index e1f5e05..218167b 100644
+--- a/crates/engine/src/event.rs
++++ b/crates/engine/src/event.rs
+@@ -12,6 +12,11 @@ pub enum Event {
+     },
+     OpenComp(ItemId),
+     OpenUrl(String),
++    /// Open a media file in an external desktop editor (`SoundCraft`, `EffectCraft`, `PhotoCraft`).
++    OpenInApp {
++        app: String,
++        path: String,
++    },
+     /// A frontend-only command (viewer zoom, panels, dialogs…) ran: the UI performs it. Headless
+     /// sessions ignore these.
+     Frontend {
+diff --git a/crates/engine/src/footage/footage_reload.rs b/crates/engine/src/footage/footage_reload.rs
+index 8721f50..7444c8c 100644
+--- a/crates/engine/src/footage/footage_reload.rs
++++ b/crates/engine/src/footage/footage_reload.rs
+@@ -22,9 +22,22 @@ use std::collections::BTreeSet;
+ 
+ use super::availability::{self, Source};
+ use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender};
+-use std::sync::{Arc, Mutex, PoisonError};
++use std::sync::{Arc, LazyLock, Mutex, PoisonError};
+ use std::time::Duration;
+ 
++static EXTERNAL_WATCH_PATHS: LazyLock<Mutex<BTreeSet<String>>> = LazyLock::new(|| Mutex::new(BTreeSet::new()));
++
++/// Registers `path` (opened in SoundCraft, EffectCraft, or PhotoCraft) for rapid 450ms background reload checks.
++pub fn watch_external_path(path: &str) {
++    if !path.trim().is_empty() {
++        EXTERNAL_WATCH_PATHS.lock().unwrap_or_else(PoisonError::into_inner).insert(path.to_string());
++    }
++}
++
++fn has_external_watch() -> bool {
++    !EXTERNAL_WATCH_PATHS.lock().unwrap_or_else(PoisonError::into_inner).is_empty()
++}
++
+ use effectcraft_project::{Footage, FootageKind, ItemId, ItemKind, SourceLayer};
+ use serde_json::{Value, json};
+ 
+@@ -59,7 +72,16 @@ fn reload_paths(s: &Session) -> BTreeSet<String> {
+ 
+ /// Automatic reload obeys Off; explicit Reload Changed still uses eligible non-sequence files.
+ fn automatic_paths(s: &Session) -> BTreeSet<String> {
+-    if s.prefs.import.auto_reload_footage == "off" { BTreeSet::new() } else { reload_paths(s) }
++    let mut paths = if s.prefs.import.auto_reload_footage == "off" { BTreeSet::new() } else { reload_paths(s) };
++    let ext = EXTERNAL_WATCH_PATHS.lock().unwrap_or_else(PoisonError::into_inner);
++    if !ext.is_empty() {
++        for p in reload_paths(s) {
++            if ext.contains(&p) {
++                paths.insert(p);
++            }
++        }
++    }
++    paths
+ }
+ 
+ /// Embedded data is excluded from availability warnings, but its external file can still be
+@@ -155,7 +177,7 @@ impl Scan {
+         }
+         // Availability-only scans must preserve the baseline used by the manual command.
+         // A scan captured before automatic reload was disabled must not reload stale paths.
+-        if self.policy == ReloadPolicy::Automatic && (self.watched.reload_mode == "off" || s.prefs.import.auto_reload_footage == "off") {
++        if self.policy == ReloadPolicy::Automatic && (self.watched.reload_mode == "off" || s.prefs.import.auto_reload_footage == "off") && !has_external_watch() {
+             return Ok(json!({"files": 0, "reloaded": 0}));
+         }
+         let current = match self.policy {
+@@ -522,7 +544,14 @@ fn watch(
+         let msg = if paths.is_empty() {
+             rx.recv().map_err(|_| RecvTimeoutError::Disconnected)
+         } else {
+-            rx.recv_timeout(if focused { focused_every } else { unfocused_every })
++            let interval = if has_external_watch() {
++                Duration::from_millis(450).min(focused_every)
++            } else if focused {
++                focused_every
++            } else {
++                unfocused_every
++            };
++            rx.recv_timeout(interval)
+         };
+         if matches!(msg, Err(RecvTimeoutError::Disconnected)) {
+             return;
+diff --git a/crates/engine/src/menus.rs b/crates/engine/src/menus.rs
+index 10627a8..9c0c7d7 100644
+--- a/crates/engine/src/menus.rs
++++ b/crates/engine/src/menus.rs
+@@ -716,6 +716,9 @@ Edit
+     Snapshot | edit.purge {"what":"snapshot"} | Cmd+Shift+F5
+   ---
+   Edit Original... | edit.editOriginal
++  Edit in SoundCraft... | edit.editInSoundcraft
++  Edit in EffectCraft... | edit.editInEffectcraft
++  Edit in PhotoCraft... | edit.editInPhotocraft
+   ---
+   Templates
+     Render Settings... | app.templates {"kind":"renderSettings"}
+diff --git a/crates/engine/src/settings/prefs/sections.rs b/crates/engine/src/settings/prefs/sections.rs
+index 2b5857b..73b4e8a 100644
+--- a/crates/engine/src/settings/prefs/sections.rs
++++ b/crates/engine/src/settings/prefs/sections.rs
+@@ -51,6 +51,9 @@ page!(General {
+     use_system_color_picker: bool = false,
+     /// Number of projects in File ▸ Open Recent.
+     recent_items: u32 = 10,
++    soundcraft_path: String = String::new(),
++    effectcraft_path: String = String::new(),
++    photocraft_path: String = String::new(),
+ });
+ 
+ page!(Startup {
+diff --git a/crates/ui-egui/src/app/frame.rs b/crates/ui-egui/src/app/frame.rs
+index 0bd839e..0d1315f 100644
+--- a/crates/ui-egui/src/app/frame.rs
++++ b/crates/ui-egui/src/app/frame.rs
+@@ -230,6 +230,20 @@ impl EffectcraftApp {
+                     }
+                 }
+                 effectcraft_engine::Event::OpenUrl(url) => ctx.open_url(egui::OpenUrl::new_tab(url)),
++                effectcraft_engine::Event::OpenInApp { app: exe, path } => {
++                    self.frames.clear();
++                    self.waveforms.clear();
++                    self.session.footage.forget(&path);
++                    self.footage_watch_key = None;
++                    crate::panels::project::forget_thumbnails(ctx);
++                    self.purges = self.purges.wrapping_add(1);
++                    if let Err(e) = spawn_external_editor(&exe, &path) {
++                        self.ui.status = format!("Could not launch external editor: {e}");
++                    } else {
++                        let name = std::path::Path::new(&exe).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| exe.clone());
++                        self.toast = Some((format!("Opened in {name} (auto-reloading on save)"), self.now));
++                    }
++                }
+                 // Frames are keyed by content: an edit keeps those of comps it doesn't touch.
+                 effectcraft_engine::Event::ProjectChanged { .. } => {}
+                 effectcraft_engine::Event::Frontend { command, params } => {
+@@ -239,6 +253,7 @@ impl EffectcraftApp {
+                 }
+                 effectcraft_engine::Event::PurgeCaches => {
+                     self.frames.clear();
++                    self.waveforms.clear();
+                     crate::panels::project::forget_thumbnails(ctx);
+                     crate::property_display::forget(ctx);
+                     // (frames made after it get keys of their own: see `Self::purge_stamp`)
+@@ -931,6 +946,36 @@ impl EffectcraftApp {
+     }
+ }
+ 
++fn spawn_external_editor(exe: &str, media: &str) -> std::io::Result<()> {
++    use std::process::{Command, Stdio};
++    let lower = exe.to_ascii_lowercase();
++    if cfg!(target_os = "macos") && lower.ends_with(".app") {
++        Command::new("open")
++            .args(["-a", exe, media])
++            .stdin(Stdio::null())
++            .stdout(Stdio::null())
++            .stderr(Stdio::null())
++            .spawn()?;
++        return Ok(());
++    }
++    if cfg!(windows) && (lower.ends_with(".lnk") || lower.ends_with(".bat") || lower.ends_with(".cmd")) {
++        Command::new("cmd")
++            .args(["/C", "start", "", exe, media])
++            .stdin(Stdio::null())
++            .stdout(Stdio::null())
++            .stderr(Stdio::null())
++            .spawn()?;
++        return Ok(());
++    }
++    Command::new(exe)
++        .arg(media)
++        .stdin(Stdio::null())
++        .stdout(Stdio::null())
++        .stderr(Stdio::null())
++        .spawn()?;
++    Ok(())
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+diff --git a/crates/ui-egui/src/menus/frontend.rs b/crates/ui-egui/src/menus/frontend.rs
+index ba5c9c3..34a8713 100644
+--- a/crates/ui-egui/src/menus/frontend.rs
++++ b/crates/ui-egui/src/menus/frontend.rs
+@@ -702,6 +702,15 @@ pub(super) fn file_dialog(app: &mut EffectcraftApp, id: &str, params: &Value) ->
+         "essential.exportTemplate" => ("path", Ask::Save("Template.ectemplate".into())),
+         "essential.importTemplate" => ("path", Ask::Open(&["ectemplate"])),
+         "file.setProxy" => ("path", Ask::OpenFootage(&["png", "jpg", "jpeg", "gif", "webp", "tif", "tiff", "bmp", "tga", "exr"])),
++        "edit.editInSoundcraft" | "edit.editInEffectcraft" | "edit.editInPhotocraft" => {
++            let force = params.get("chooseApp").and_then(Value::as_bool).unwrap_or(false);
++            if params.get("appPath").is_some()
++                || !matches!(effectcraft_engine::cmd::edit::needs_external_app_path(&app.session, id, force), Ok(true))
++            {
++                return None;
++            }
++            ("appPath", Ask::Open(&["exe", "cmd", "bat", "app", "lnk"]))
++        }
+         _ => return None,
+     };
+     if params.get(key).is_some()
+diff --git a/crates/ui-egui/src/panels/project.rs b/crates/ui-egui/src/panels/project.rs
+index 63a929a..3a6ac89 100644
+--- a/crates/ui-egui/src/panels/project.rs
++++ b/crates/ui-egui/src/panels/project.rs
+@@ -803,6 +803,11 @@ fn item_menu(
+         crate::menus::submenu_at(app, ui, &["File", "Replace Footage"], &mut chosen);
+         crate::menus::entry_for(app, ui, "file.reloadFootage", &mut chosen);
+         crate::menus::entry_for(app, ui, "file.revealInFinder", &mut chosen);
++        ui.separator();
++        crate::menus::entry_for(app, ui, "edit.editOriginal", &mut chosen);
++        crate::menus::entry_for(app, ui, "edit.editInSoundcraft", &mut chosen);
++        crate::menus::entry_for(app, ui, "edit.editInEffectcraft", &mut chosen);
++        crate::menus::entry_for(app, ui, "edit.editInPhotocraft", &mut chosen);
+         actions.extend(chosen);
+     }
+ }
+diff --git a/crates/ui-egui/src/panels/timeline.rs b/crates/ui-egui/src/panels/timeline.rs
+index 2359806..cf9e81c 100644
+--- a/crates/ui-egui/src/panels/timeline.rs
++++ b/crates/ui-egui/src/panels/timeline.rs
+@@ -5952,10 +5952,20 @@ pub(crate) struct LayerMenuCaps {
+     pub source: bool,
+     /// A single unlocked footage layer with known image bounds.
+     pub fit_mask: bool,
++    /// Has audio or is an audio source (`Edit in SoundCraft...`).
++    pub soundcraft: bool,
++    /// Video or image sequence source (`Edit in EffectCraft...`).
++    pub effectcraft: bool,
++    /// Still image source (`Edit in PhotoCraft...`).
++    pub photocraft: bool,
+ }
+ 
+ impl LayerMenuCaps {
+     pub(crate) fn of(project: &effectcraft_engine::project::Project, layer: &Layer) -> Self {
++        let footage = layer.source.item().and_then(|item| match &project.item(item)?.kind {
++            effectcraft_engine::project::ItemKind::Footage(f) => Some(f),
++            _ => None,
++        });
+         Self {
+             vector: vector_footage_layer(project, layer),
+             text: matches!(layer.source, LayerSource::Text),
+@@ -5964,6 +5974,9 @@ impl LayerMenuCaps {
+                 let (w, h) = effectcraft_engine::render::source_size(project, layer);
+                 w > 0 && h > 0
+             },
++            soundcraft: footage.is_some_and(|f| f.kind == effectcraft_engine::project::FootageKind::Audio || f.has_audio),
++            effectcraft: footage.is_some_and(|f| matches!(f.kind, effectcraft_engine::project::FootageKind::Video | effectcraft_engine::project::FootageKind::Sequence)),
++            photocraft: footage.is_some_and(|f| f.kind == effectcraft_engine::project::FootageKind::Still),
+         }
+     }
+ }
+@@ -6027,10 +6040,14 @@ fn layer_context_menu(
+         actions.push(("layer.select".into(), json!({"layers": [layer.id.0]})));
+     }
+     let targets: Vec<u64> = if in_selection { comp.layers.iter().filter(|l| selected.contains(&l.id)).map(|l| l.id.0).collect() } else { vec![layer.id.0] };
+-    // The menu acts on the whole selection: offer Reveal when any target has a source, even if
+-    // the layer under the pointer is a text, shape or null layer.
+-    let any_source = targets.iter().any(|id| comp.layer(LayerId(*id)).is_some_and(|l| l.source.item().is_some()));
+-    let caps = LayerMenuCaps { source: caps.source || any_source, ..caps };
++    // The menu acts on the whole selection: offer Reveal and matching external editors when any target qualifies.
++    let mut merged = caps;
++    for id in &targets {
++        if let Some(l) = comp.layer(LayerId(*id)) {
++            merged.source |= l.source.item().is_some();
++        }
++    }
++    let caps = merged;
+     crate::widgets::context_menu(resp, |ui| layer_menu(ui, &targets, caps, (auto, "timeline.layerMenu"), actions));
+ }
+ 
+@@ -6057,9 +6074,22 @@ pub(crate) fn layer_menu(
+             ui.close();
+         }
+     };
++    let mut ext_actions: Vec<(String, serde_json::Value)> = Vec::new();
+     item(ui, "Layer Settings…", "layer.settings", json!({}));
+     if caps.source {
+         item(ui, "Reveal Layer Source in Project", "layer.revealSource", json!({"layers": layers}));
++        item(ui, "Edit Original…", "edit.editOriginal", json!({}));
++        for (enabled, label, cmd) in [
++            (caps.soundcraft, "Edit in SoundCraft…", "edit.editInSoundcraft"),
++            (caps.effectcraft, "Edit in EffectCraft…", "edit.editInEffectcraft"),
++            (caps.photocraft, "Edit in PhotoCraft…", "edit.editInPhotocraft"),
++        ] {
++            if ui.add_enabled(enabled, egui::Button::new(crate::i18n::context_item(cmd, &json!({}), label))).clicked() {
++                ext_actions.push(("layer.select".into(), json!({"layers": layers})));
++                ext_actions.push((cmd.into(), json!({})));
++                ui.close();
++            }
++        }
+     }
+     if caps.vector {
+         item(ui, "Create Shapes from Vector Layer", "layer.create", json!({"op": "shapesFromVector", "layers": layers}));
+@@ -6129,6 +6159,7 @@ pub(crate) fn layer_menu(
+     item(ui, "Duplicate", "edit.duplicate", json!({"layers": layers}));
+     item(ui, "Split Layer", "edit.splitLayer", json!({"layers": layers}));
+     item(ui, "Delete", "edit.clear", json!({"layers": layers}));
++    actions.extend(ext_actions);
+     actions.extend(switch_actions);
+ }
+ 
+diff --git a/crates/ui-egui/src/panels/viewer.rs b/crates/ui-egui/src/panels/viewer.rs
+index 352a19f..67659a3 100644
+--- a/crates/ui-egui/src/panels/viewer.rs
++++ b/crates/ui-egui/src/panels/viewer.rs
+@@ -942,6 +942,9 @@ fn phase_menu(app: &mut EffectcraftApp, ui: &mut egui::Ui, ectx: &EvalCtx, v: &m
+                     caps.text |= c.text;
+                     caps.source |= c.source;
+                     caps.fit_mask |= c.fit_mask;
++                    caps.soundcraft |= c.soundcraft;
++                    caps.effectcraft |= c.effectcraft;
++                    caps.photocraft |= c.photocraft;
+                     caps
+                 },
+             );
+diff --git a/crates/ui-egui/src/panels/waveform.rs b/crates/ui-egui/src/panels/waveform.rs
+index 7f03e66..4b0c498 100644
+--- a/crates/ui-egui/src/panels/waveform.rs
++++ b/crates/ui-egui/src/panels/waveform.rs
+@@ -30,6 +30,14 @@ pub struct Cache {
+     map: Arc<Mutex<HashMap<u64, Option<Arc<Summary>>>>>,
+ }
+ 
++impl Cache {
++    pub fn clear(&self) {
++        if let Ok(mut m) = self.map.lock() {
++            m.clear();
++        }
++    }
++}
++
+ /// The footage item whose audio a layer plays, when it has audio.
+ pub fn audio_item(project: &Project, l: &Layer) -> Option<ItemId> {
+     let LayerSource::Footage { item } = &l.source else { return None };

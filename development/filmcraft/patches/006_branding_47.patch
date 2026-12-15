@@ -1,0 +1,87 @@
+diff --git a/apps/filmcraft/build.rs b/apps/filmcraft/build.rs
+index aa5863c..56a45ca 100644
+--- a/apps/filmcraft/build.rs
++++ b/apps/filmcraft/build.rs
+@@ -18,6 +18,7 @@ fn main() {
+     println!("cargo:rerun-if-env-changed=FILMCRAFT_REQUIRE_WINRES");
+     println!("cargo:rerun-if-env-changed=FILMCRAFT_BUILD_CHANNEL");
+     println!("cargo:rerun-if-env-changed=FILMCRAFT_VERSION");
++    println!("cargo:rerun-if-env-changed=EDITOR47_BUILD_VERSION");
+     println!("cargo:rustc-check-cfg=cfg(filmcraft_nightly_v1)");
+     let nightly = match std::env::var("FILMCRAFT_BUILD_CHANNEL").as_deref() {
+         Ok("nightly-v1") => {
+@@ -56,7 +57,13 @@ fn main() {
+         println!("cargo:rustc-env=FILMCRAFT_BUILT_COMMIT={sha}");
+         version
+     } else {
+-        std::env::var("CARGO_PKG_VERSION").unwrap_or_default()
++        std::env::var("EDITOR47_BUILD_VERSION")
++            .ok()
++            .filter(|v| !v.is_empty())
++            .unwrap_or_else(|| {
++                let base = std::env::var("CARGO_PKG_VERSION").unwrap_or_default();
++                if base.is_empty() { String::new() } else { format!("{base}-47.2") }
++            })
+     };
+     println!("cargo:rustc-env=FILMCRAFT_BUILT_VERSION={built_version}");
+ 
+@@ -71,15 +78,12 @@ mod windows {
+     pub fn embed_resources(nightly: bool, version: &str) {
+         let mut res = winresource::WindowsResource::new();
+         res.set_icon(super::build_channel::windows_icon_path(nightly))
+-            .set("ProductName", if nightly { "FilmCraft Nightly" } else { "FilmCraft" })
+-            .set("FileDescription", if nightly { "FilmCraft Nightly video editor" } else { "FilmCraft video editor" })
+-            .set("LegalCopyright", "Copyright (c) the FilmCraft contributors. MIT OR Apache-2.0.")
++            .set("ProductName", if nightly { "FilmCraft Nightly" } else { "FilmCraft 47" })
++            .set("FileDescription", if nightly { "FilmCraft Nightly video editor" } else { "FilmCraft 47 video editor" })
++            .set("LegalCopyright", "Copyright (c) the FilmCraft contributors. Custom build by Editor_47. MIT OR Apache-2.0.")
+             .set("OriginalFilename", "filmcraft.exe")
+-            .set("InternalName", "filmcraft");
+-        if nightly {
+-            // The Launcher verifies the PE ProductVersion against the exact feed identity, not FileVersion.
+-            res.set("ProductVersion", version);
+-        }
++            .set("InternalName", "filmcraft")
++            .set("ProductVersion", version);
+         if let Err(e) = res.compile() {
+             if std::env::var_os("FILMCRAFT_REQUIRE_WINRES").is_some() {
+                 panic!("embedding Windows resources failed: {e}");
+diff --git a/crates/ui-egui/src/menus.rs b/crates/ui-egui/src/menus.rs
+index e0f945e..b4478c1 100644
+--- a/crates/ui-egui/src/menus.rs
++++ b/crates/ui-egui/src/menus.rs
+@@ -204,7 +204,7 @@ pub const UI_COMMANDS: &[UiCommand] = &[
+     uic!("help.systemInfo", "System Info…", ["Help"], None),
+     uic!("help.systemCompatibilityReport", "System Compatibility Report…", ["Help"], None),
+     uic!("app.checkForUpdates", "Check for Updates…", ["Help"], None),
+-    uic!("app.about", "About FilmCraft", ["Help"], None),
++    uic!("app.about", "About FilmCraft 47", ["Help"], None),
+     uic!("app.keyboardShortcuts", "Keyboard Shortcuts…", ["Edit"], Some("Cmd+Alt+K")),
+     uic!("app.settings.general", "General…", ["Edit", "Preferences"], Some("Cmd+,")),
+     uic!("app.settings.appearance", "Appearance…", ["Edit", "Preferences"], None),
+diff --git a/crates/ui-egui/src/os_window.rs b/crates/ui-egui/src/os_window.rs
+index d139b73..126ce82 100644
+--- a/crates/ui-egui/src/os_window.rs
++++ b/crates/ui-egui/src/os_window.rs
+@@ -53,7 +53,7 @@ pub fn app_id() -> &'static str {
+ 
+ pub const fn name_for(identity: LaunchIdentity) -> &'static str {
+     match identity {
+-        LaunchIdentity::Stable => "FilmCraft",
++        LaunchIdentity::Stable => "FilmCraft 47",
+         LaunchIdentity::NightlyV1 => "FilmCraft Nightly",
+     }
+ }
+diff --git a/crates/ui-egui/src/panels/about.rs b/crates/ui-egui/src/panels/about.rs
+index 0170e70..36e60a5 100644
+--- a/crates/ui-egui/src/panels/about.rs
++++ b/crates/ui-egui/src/panels/about.rs
+@@ -101,7 +101,7 @@ pub(crate) fn info() -> AboutInfo {
+     let code = || IconId::new("code");
+     AboutInfo::new(
+         crate::os_window::name(),
+-        tl!("A clean-room, pure-Rust non-linear video editor. Part of the ArtCraft family.").to_owned(),
++        tl!("A clean-room, pure-Rust non-linear video editor (Editor_47 custom Edition 47). Part of the ArtCraft family.").to_owned(),
+         crate::os_window::display_version(),
+     )
+     .mark(wordmark())

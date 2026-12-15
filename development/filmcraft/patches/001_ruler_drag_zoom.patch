@@ -1,0 +1,26 @@
+diff --git a/crates/ui-egui/src/lib.rs b/crates/ui-egui/src/lib.rs
+index e203933..150b4dc 100644
+--- a/crates/ui-egui/src/lib.rs
++++ b/crates/ui-egui/src/lib.rs
+@@ -52,6 +52,7 @@ pub mod appearance;
+ pub mod automation;
+ pub mod control;
+ pub mod control_holds;
++pub mod custom_ruler_zoom;
+ pub mod dock;
+ mod dock_ui;
+ mod drag;
+diff --git a/crates/ui-egui/src/panels/timeline.rs b/crates/ui-egui/src/panels/timeline.rs
+index 13553f2..752f9aa 100644
+--- a/crates/ui-egui/src/panels/timeline.rs
++++ b/crates/ui-egui/src/panels/timeline.rs
+@@ -247,6 +247,8 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
+     if let Some(error) = &output.timecode_error {
+         app.ui.status = craft::ui::runtime::env::Env::of(ui).words::<craft::timeline::ui::TimecodeWords>().message(error);
+     }
+-    edits::apply(app, &ctx, output.edits);
++    let mut edits = output.edits;
++    crate::custom_ruler_zoom::handle_ruler_drag_zoom(app, ui, rect, app.tl.axis, &mut edits);
++    edits::apply(app, &ctx, edits);
+     menus::show(app, ui, &response);
+ }

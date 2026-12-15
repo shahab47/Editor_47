@@ -1,0 +1,69 @@
+diff --git a/crates/engine/src/cmd.rs b/crates/engine/src/cmd.rs
+index 2245666..0c398f6 100644
+--- a/crates/engine/src/cmd.rs
++++ b/crates/engine/src/cmd.rs
+@@ -17,6 +17,7 @@ mod comp;
+ pub(crate) mod comp_more;
+ pub mod content_fill;
+ mod create;
++pub mod custom_workflow;
+ mod edit;
+ mod effect;
+ pub use effect::{CryptoCoverage, CryptoProbeJob, PLUGINS_DIR};
+@@ -258,6 +259,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
+         v.extend(crate::learn::specs());
+         v.extend(crate::templates::specs());
+         v.extend(crate::preview::specs());
++        v.extend(custom_workflow::specs());
+         v
+     })
+ }
+diff --git a/crates/engine/src/menus.rs b/crates/engine/src/menus.rs
+index d116576..f3a017e 100644
+--- a/crates/engine/src/menus.rs
++++ b/crates/engine/src/menus.rs
+@@ -749,6 +749,7 @@ Composition
+   Crop Comp to Selected Layer(s) Bounds | comp.cropToLayerBounds
+   ---
+   Add to Render Queue | renderQueue.add
++  Quick Render Work Area (47) | renderQueue.quickWorkArea
+   Add Output Module | render.addOutputModule
+   ---
+   Preview
+@@ -1026,6 +1027,10 @@ Layer
+     Reset Material | material.reset
+     Duplicate and Assign Material | material.duplicateAssign
+   Auto-trace... | layer.autoTrace
++  Select Layers to End | layer.selectToEnd
++  Select Layers to Start | layer.selectToStart
++  Remove Gaps (Layers) | layer.removeGaps
++  ---
+   Pre-compose... | layer.precompose
+   Un-precompose | layer.unprecompose
+   Scene Edit Detection... | layer.sceneEditDetection
+diff --git a/crates/ui-egui/src/lib.rs b/crates/ui-egui/src/lib.rs
+index 4b8e149..6a27b0e 100644
+--- a/crates/ui-egui/src/lib.rs
++++ b/crates/ui-egui/src/lib.rs
+@@ -28,6 +28,7 @@ pub mod channel;
+ pub mod color_picker;
+ pub mod control;
+ pub mod credits;
++pub mod custom_export;
+ pub mod custom_ruler_zoom;
+ pub mod custom_snap;
+ pub mod display_gpu;
+diff --git a/crates/ui-egui/src/menus/invoke.rs b/crates/ui-egui/src/menus/invoke.rs
+index 5c273eb..f495d6e 100644
+--- a/crates/ui-egui/src/menus/invoke.rs
++++ b/crates/ui-egui/src/menus/invoke.rs
+@@ -559,6 +559,9 @@ pub fn invoke(app: &mut EffectcraftApp, ctx: &egui::Context, id: &str, params: V
+             }
+         }
+     }
++    if id == "renderQueue.quickWorkArea" {
++        crate::custom_export::set_sticky_time_span("workArea");
++    }
+     if id == "markers.dialog" {
+         // The Composition/Layer Marker dialog (double-click a marker): {layer?, index}.
+         let index = params.get("index").and_then(Value::as_u64).ok_or("markers.dialog: need `index`")? as usize;

@@ -1,0 +1,51 @@
+diff --git a/crates/engine/src/cmd/frontend.rs b/crates/engine/src/cmd/frontend.rs
+index f1a59f1..cc98266 100644
+--- a/crates/engine/src/cmd/frontend.rs
++++ b/crates/engine/src/cmd/frontend.rs
+@@ -102,6 +102,8 @@ pub fn specs() -> Vec<CommandSpec> {
+         fe!("window.saveWorkspaceAs", "Save as New Workspace...", ["Window", "Workspace"], None, "{name}", always),
+         fe!("window.editWorkspaces", "Edit Workspaces...", ["Window", "Workspace"], None, "{name, rename?: new name, delete?: bool}", always),
+         fe!("window.resetWorkspace", "Reset to Saved Layout", ["Window", "Workspace"], None, "{}", always),
++        fe!("window.toggleFloatActivePanel", "Float / Dock Active Panel (47)", ["Window"], Some("Alt+Shift+F"), "{}", always),
++        fe!("window.cycleFloatingFocus", "Cycle Floating Windows (47)", ["Window"], Some("Alt+F6"), "{}", always),
+         fe!("comp.flowchart", "Composition Flowchart", ["Composition"], Some("Cmd+Shift+F11"), "{}", always),
+         fe!("comp.miniFlowchart", "Composition Mini-Flowchart", ["Composition"], Some("Tab"), "{}", has_comp),
+         fe!("layer.openLayer", "Open Layer", ["Layer"], None, "{layer?}", has_layers),
+diff --git a/crates/engine/src/menus.rs b/crates/engine/src/menus.rs
+index f3a017e..68813a3 100644
+--- a/crates/engine/src/menus.rs
++++ b/crates/engine/src/menus.rs
+@@ -1302,6 +1302,8 @@ Window
+   Project | window.panel {"panel":"project"} | Cmd+0
+   Render Queue | window.panel {"panel":"renderQueue"} | Cmd+Alt+0
+   Timeline | window.panel {"panel":"timeline"}
++  Float / Dock Active Panel (47) | window.toggleFloatActivePanel
++  Cycle Floating Windows (47) | window.cycleFloatingFocus
+   @dynamic:openViewers
+   ---
+   Create Nulls From Paths | window.panel {"panel":"createNullsFromPaths"}
+diff --git a/crates/ui-egui/src/lib.rs b/crates/ui-egui/src/lib.rs
+index 6a27b0e..8bcdca5 100644
+--- a/crates/ui-egui/src/lib.rs
++++ b/crates/ui-egui/src/lib.rs
+@@ -31,6 +31,7 @@ pub mod credits;
+ pub mod custom_export;
+ pub mod custom_ruler_zoom;
+ pub mod custom_snap;
++pub mod custom_windows;
+ pub mod display_gpu;
+ pub mod dock;
+ pub mod dock_command;
+diff --git a/crates/ui-egui/src/menus/frontend.rs b/crates/ui-egui/src/menus/frontend.rs
+index 6e16f06..0bf3ca7 100644
+--- a/crates/ui-egui/src/menus/frontend.rs
++++ b/crates/ui-egui/src/menus/frontend.rs
+@@ -633,6 +633,8 @@ pub fn frontend(app: &mut EffectcraftApp, ctx: &egui::Context, id: &str, p: Valu
+             };
+             json!({ "magneticLayerSnap": next })
+         }
++        "window.toggleFloatActivePanel" => crate::custom_windows::toggle_float_active_panel(app, ctx)?,
++        "window.cycleFloatingFocus" => crate::custom_windows::cycle_floating_focus(app, ctx)?,
+         _ => return Err(format!("`{id}` is not a frontend command")),
+     })
+ }

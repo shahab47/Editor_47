@@ -1,0 +1,41 @@
+diff --git a/crates/engine/src/lib.rs b/crates/engine/src/lib.rs
+index 32d11b5..8da20f8 100644
+--- a/crates/engine/src/lib.rs
++++ b/crates/engine/src/lib.rs
+@@ -16,6 +16,7 @@ pub mod captions;
+ pub mod clip_ops;
+ pub mod color;
+ pub mod commands;
++pub mod custom_shortcuts;
+ pub mod custom_workflow;
+ pub mod demo;
+ pub mod doc_path;
+diff --git a/crates/engine/src/shortcuts.rs b/crates/engine/src/shortcuts.rs
+index 4725ca8..34338a7 100644
+--- a/crates/engine/src/shortcuts.rs
++++ b/crates/engine/src/shortcuts.rs
+@@ -69,7 +69,8 @@ pub const DEFAULT_PRESET: &str = "FilmCraft Default";
+ pub const PREMIERE_PRESET: &str = "Premiere Pro Compatible";
+ pub const FCP_PRESET: &str = "Final Cut Pro Compatible";
+ pub const AVID_PRESET: &str = "Avid Media Composer Compatible";
+-pub const BUILTIN_PRESETS: [&str; 4] = [DEFAULT_PRESET, PREMIERE_PRESET, FCP_PRESET, AVID_PRESET];
++pub use crate::custom_shortcuts::FILMCRAFT_47_PRESET;
++pub const BUILTIN_PRESETS: [&str; 5] = [DEFAULT_PRESET, PREMIERE_PRESET, FCP_PRESET, AVID_PRESET, FILMCRAFT_47_PRESET];
+ 
+ /// The `format` tag of the per-set files earlier versions wrote.
+ const FILE_FORMAT: &str = "filmcraft-keyboard-shortcuts";
+@@ -300,8 +301,12 @@ fn check_panel(panel: Option<&str>) -> std::result::Result<Option<&'static str>,
+ /// The overrides of each built-in set: its table applied to the catalog's defaults, so listed
+ /// commands get exactly the listed keys and a listed key is taken from whatever else had it.
+ fn builtin_sets(catalog: &[CommandDef], platform: Platform) -> Vec<(&'static str, Overrides)> {
+-    let tables: [(&'static str, Vec<Entry>); 3] =
+-        [(PREMIERE_PRESET, presets::premiere()), (FCP_PRESET, presets::FINAL_CUT.to_vec()), (AVID_PRESET, presets::AVID.to_vec())];
++    let tables: [(&'static str, Vec<Entry>); 4] = [
++        (PREMIERE_PRESET, presets::premiere()),
++        (FCP_PRESET, presets::FINAL_CUT.to_vec()),
++        (AVID_PRESET, presets::AVID.to_vec()),
++        (FILMCRAFT_47_PRESET, crate::custom_shortcuts::filmcraft_47()),
++    ];
+     let mut sets = vec![(DEFAULT_PRESET, Overrides::new())];
+     for (name, table) in tables {
+         let mut km = Keymap::new(catalog.to_vec(), scopes(), platform);

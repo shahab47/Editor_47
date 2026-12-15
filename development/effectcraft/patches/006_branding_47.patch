@@ -1,0 +1,147 @@
+diff --git a/apps/effectcraft/build.rs b/apps/effectcraft/build.rs
+index c66cb07..ba6e135 100644
+--- a/apps/effectcraft/build.rs
++++ b/apps/effectcraft/build.rs
+@@ -30,6 +30,7 @@ fn main() {
+     println!("cargo:rerun-if-env-changed=EFFECTCRAFT_REQUIRE_WINRES");
+     println!("cargo:rerun-if-env-changed=EFFECTCRAFT_VERSION");
+     println!("cargo:rerun-if-env-changed=EFFECTCRAFT_OVERRIDE_VERSION");
++    println!("cargo:rerun-if-env-changed=EDITOR47_BUILD_VERSION");
+     println!("cargo:rerun-if-env-changed=EFFECTCRAFT_BUILD_SHA");
+     println!("cargo:rerun-if-env-changed=EFFECTCRAFT_BUILD_DATE");
+     // A nightly build refuses a version the feed would not have produced: the same identity the
+@@ -55,7 +56,10 @@ fn main() {
+             }
+         }
+     } else {
+-        cargo_version
++        std::env::var("EDITOR47_BUILD_VERSION")
++            .ok()
++            .filter(|v| !v.is_empty())
++            .unwrap_or_else(|| if cargo_version.is_empty() { String::new() } else { format!("{cargo_version}-47.2") })
+     };
+     println!("cargo:rustc-env=EFFECTCRAFT_BUILT_VERSION={built_version}");
+     let commit =
+@@ -67,15 +71,12 @@ fn main() {
+     }
+     let mut res = winresource::WindowsResource::new();
+     res.set_icon(build_channel::windows_icon_path(nightly))
+-        .set("ProductName", if nightly { "EffectCraft Nightly" } else { "EffectCraft" })
+-        .set("FileDescription", if nightly { "EffectCraft Nightly motion graphics" } else { "EffectCraft motion graphics and visual effects" })
+-        .set("LegalCopyright", "Copyright (c) 2026 The EffectCraft contributors. MIT OR Apache-2.0.")
++        .set("ProductName", if nightly { "EffectCraft Nightly" } else { "EffectCraft 47" })
++        .set("FileDescription", if nightly { "EffectCraft Nightly motion graphics" } else { "EffectCraft 47 motion graphics and visual effects" })
++        .set("LegalCopyright", "Copyright (c) 2026 The EffectCraft contributors. Custom build by Editor_47. MIT OR Apache-2.0.")
+         .set("OriginalFilename", "effectcraft.exe")
+-        .set("InternalName", "effectcraft");
+-    if nightly {
+-        // The Launcher checks the PE ProductVersion against the exact feed identity, not FileVersion.
+-        res.set("ProductVersion", &built_version);
+-    }
++        .set("InternalName", "effectcraft")
++        .set("ProductVersion", &built_version);
+     if let Err(e) = res.compile() {
+         if std::env::var_os("EFFECTCRAFT_REQUIRE_WINRES").is_some() {
+             panic!("embedding Windows resources failed: {e}");
+diff --git a/crates/engine/src/cmd/frontend.rs b/crates/engine/src/cmd/frontend.rs
+index cc98266..7f276a1 100644
+--- a/crates/engine/src/cmd/frontend.rs
++++ b/crates/engine/src/cmd/frontend.rs
+@@ -17,7 +17,7 @@ macro_rules! fe {
+ pub fn specs() -> Vec<CommandSpec> {
+     vec![
+         // Application.
+-        fe!("app.about", "About EffectCraft...", [], None, "{}", always),
++        fe!("app.about", "About EffectCraft 47...", [], None, "{}", always),
+         fe!("layer.style.options", "Layer Style Options...", ["Layer", "Layer Styles"], None, "{layer?, style?: blendingOptions|dropShadow|…}", has_layers),
+         fe!(
+             "app.settings",
+diff --git a/crates/engine/src/menus.rs b/crates/engine/src/menus.rs
+index 68813a3..0ae27b5 100644
+--- a/crates/engine/src/menus.rs
++++ b/crates/engine/src/menus.rs
+@@ -533,7 +533,7 @@ fn effect_categories() -> Vec<MenuNode> {
+ /// The After Effects menu layout. Labels use "..." like AE's macOS menus.
+ pub const TREE: &str = r#"
+ [mac] EffectCraft
+-  About EffectCraft... | app.about
++  About EffectCraft 47... | app.about
+   ---
+   Settings...
+     General... | app.settings {"page":"general"} | Cmd+Alt+;
+@@ -1332,7 +1332,7 @@ Help
+   EffectCraft on GitHub | help.github
+   Open Demo Project | file.openDemoProject
+   [!mac] ---
+-  [!mac] About EffectCraft... | app.about
++  [!mac] About EffectCraft 47... | app.about
+ "#;
+ 
+ #[cfg(test)]
+diff --git a/crates/ui-egui/src/channel.rs b/crates/ui-egui/src/channel.rs
+index 7f78ced..7a0b385 100644
+--- a/crates/ui-egui/src/channel.rs
++++ b/crates/ui-egui/src/channel.rs
+@@ -48,7 +48,7 @@ pub fn app_id() -> &'static str {
+ /// The product name this launch shows: the window title, About and the version line.
+ pub const fn name_for(identity: LaunchIdentity) -> &'static str {
+     match identity {
+-        LaunchIdentity::Stable => "EffectCraft",
++        LaunchIdentity::Stable => "EffectCraft 47",
+         LaunchIdentity::NightlyV1 => "EffectCraft Nightly",
+     }
+ }
+diff --git a/crates/ui-egui/src/header.rs b/crates/ui-egui/src/header.rs
+index d7e78e0..a46722c 100644
+--- a/crates/ui-egui/src/header.rs
++++ b/crates/ui-egui/src/header.rs
+@@ -40,9 +40,9 @@ fn brand_and_home(app: &mut EffectcraftApp, ui: &mut egui::Ui, p: &egui::Painter
+     let brand = Rect::from_min_size(pos2(x, cy - 12.0), vec2(24.0, 24.0));
+     paint_logo(p, brand);
+     let bresp = ui.interact(brand, egui::Id::unique("brand"), Sense::click());
+-    app.auto.add_response("header.about", &bresp, "About EffectCraft");
++    app.auto.add_response("header.about", &bresp, "About EffectCraft 47");
+     widgets::focus_outline(ui, &bresp, &t);
+-    if bresp.on_hover_text(tr("About EffectCraft")).clicked() {
++    if bresp.on_hover_text(tr("About EffectCraft 47")).clicked() {
+         app.dialog = Some(Dialog::About);
+     }
+     x += 32.0;
+@@ -912,6 +912,13 @@ pub fn paint_logo(p: &egui::Painter, r: Rect) {
+     if let Some(t) = tex {
+         p.image(t.id(), r, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+     }
++    if r.width() >= 20.0 {
++        let bw = (r.width() * 0.56).max(12.0);
++        let bh = (r.height() * 0.42).max(10.0);
++        let badge = Rect::from_min_max(pos2(r.right() - bw, r.bottom() - bh), r.right_bottom());
++        p.rect_filled(badge, 3.0, Color32::from_rgb(0xe0, 0x36, 0x8f));
++        p.text(badge.center(), Align2::CENTER_CENTER, "47", Tokens::semibold((bh * 0.72).max(7.5)), Color32::WHITE);
++    }
+ }
+ 
+ #[cfg(test)]
+diff --git a/crates/ui-egui/src/panels/dialogs.rs b/crates/ui-egui/src/panels/dialogs.rs
+index 01ed3ce..66b23c2 100644
+--- a/crates/ui-egui/src/panels/dialogs.rs
++++ b/crates/ui-egui/src/panels/dialogs.rs
+@@ -428,7 +428,7 @@ fn about(app: &mut EffectcraftApp, ctx: &egui::Context, t: &Tokens) {
+     let mut cmd: Option<&str> = None;
+     let tab_id = egui::Id::unique("about_tab");
+     // Wide enough for every Contributors column at its natural width, and resizable by its corner.
+-    modal_resizable(ctx, "About EffectCraft", vec2(900.0, 560.0), vec2(560.0, 360.0), t, |ui, body_h| {
++    modal_resizable(ctx, "About EffectCraft 47", vec2(900.0, 560.0), vec2(560.0, 360.0), t, |ui, body_h| {
+         let mut tab = ui.data_mut(|d| d.get_temp::<usize>(tab_id)).unwrap_or(0);
+         ui.horizontal(|ui| {
+             for (i, (label, id)) in ABOUT_TABS.iter().enumerate() {
+@@ -489,8 +489,8 @@ fn about_main(app: &mut EffectcraftApp, ui: &mut egui::Ui, t: &Tokens, cmd: &mut
+     p.text(r.min + vec2(90.0, 34.0), Align2::LEFT_CENTER, crate::channel::name_for(channel), Tokens::semibold(24.0), Color32::WHITE);
+     // A Nightly build reports its prepared feed version and channel; stable keeps its Cargo version.
+     let version = match crate::channel::channel_label() {
+-        Some(label) => format!("Version {} ({label})  •  Motion graphics & VFX in pure Rust", crate::channel::version()),
+-        None => format!("Version {}  •  Motion graphics & VFX in pure Rust", crate::channel::version()),
++        Some(label) => format!("Version {} ({label})  •  Editor_47 Edition", crate::channel::version()),
++        None => format!("Version {}  •  Editor_47 Edition  •  Motion graphics & VFX in pure Rust", crate::channel::version()),
+     };
+     p.text(r.min + vec2(90.0, 62.0), Align2::LEFT_CENTER, version, Tokens::ui(12.0), t.text_dim);
+     if let Some(line) = crate::channel::nightly_about_line() {

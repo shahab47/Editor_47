@@ -1,0 +1,143 @@
+diff --git a/crates/ui-egui/src/app/frame.rs b/crates/ui-egui/src/app/frame.rs
+index 42863df..b50fdf5 100644
+--- a/crates/ui-egui/src/app/frame.rs
++++ b/crates/ui-egui/src/app/frame.rs
+@@ -153,6 +153,7 @@ impl FilmcraftApp {
+             .show(ui, self);
+         self.ui.fullscreen_program = shown.screen_mode == ScreenMode::FullScreen;
+         panels::keyboard::apply_pending_monitor_fullscreen(self, &ctx);
++        crate::custom_windows::apply_pending_monitor_move(self, &ctx);
+ 
+         let notices = NoticeCenter::new().show(ui);
+         crate::graphics_notice::ends(self, &ctx, &notices.ends);
+@@ -172,6 +173,8 @@ impl FilmcraftApp {
+         if surface_clicked {
+             self.ui.status.clear();
+         }
++        let fg = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::unique("filmcraft47.rootBorder")));
++        fg.rect_stroke(ui.ctx().viewport_rect(), 0.0, egui::Stroke::new(1.0, egui::Color32::from_rgb(0xff, 0x8c, 0x00)), egui::StrokeKind::Inside);
+     }
+ 
+     /// The text of the status bar's message: the status the app set, which clears after eight
+diff --git a/crates/ui-egui/src/appearance.rs b/crates/ui-egui/src/appearance.rs
+index 1dc53b0..3fcb2ae 100644
+--- a/crates/ui-egui/src/appearance.rs
++++ b/crates/ui-egui/src/appearance.rs
+@@ -486,6 +486,33 @@ pub fn app_root_env(app: &FilmcraftApp, system: &SystemState) -> RootEnv {
+     root_env(app.theme.accepted(), system, &app.session.prefs.appearance.highlight_color)
+ }
+ 
++/// Pins all focus, outline, frame, border, and divider line tokens to crisp 1px-friendly orange shades.
++pub(crate) fn pin_orange_borders(def: &mut craft::theme::ThemeDef) {
++    use craft::theme::ColorToken;
++    let pins: [(ColorToken, Rgba); 6] = [
++        (ColorToken::LineFocus, Rgba::rgb(0xff, 0x8c, 0x00)),
++        (ColorToken::LineFocusWeak, Rgba::rgb(0xcc, 0x6e, 0x00)),
++        (ColorToken::LineOutline, Rgba::rgb(0xe8, 0x7e, 0x00)),
++        (ColorToken::LineFrame, Rgba::rgb(0xd8, 0x74, 0x00)),
++        (ColorToken::LineBorder, Rgba::rgb(0xb8, 0x62, 0x00)),
++        (ColorToken::LineDivider, Rgba::rgb(0x7a, 0x3f, 0x00)),
++    ];
++    let apply = |set: &mut craft::theme::ModePins| {
++        for mode_pins in [&mut set.light, &mut set.dark] {
++            for (tok, col) in pins {
++                mode_pins.refs.remove(&tok);
++                mode_pins.colors.insert(tok, col);
++            }
++        }
++    };
++    apply(&mut def.pins);
++    apply(&mut def.high_contrast);
++    for ov in def.apps.values_mut() {
++        apply(&mut ov.pins);
++        apply(&mut ov.high_contrast);
++    }
++}
++
+ /// The suite selection of the default appearance prefs, motion following the system: what Settings ▸ Appearance's
+ /// Reset Section puts back.
+ pub(crate) fn default_selection() -> SelectionChange {
+diff --git a/crates/ui-egui/src/dock_ui.rs b/crates/ui-egui/src/dock_ui.rs
+index dd3fef4..594f9a9 100644
+--- a/crates/ui-egui/src/dock_ui.rs
++++ b/crates/ui-egui/src/dock_ui.rs
+@@ -551,6 +551,14 @@ impl DockPanels<PanelKind> for FilmPanels<'_> {
+         panels::show(self.app, &mut child, *panel, rect);
+         // The body fills its frame; allocating it lets a floated panel take its full size.
+         ui.allocate_rect(rect, Sense::hover());
++        // Thin 1px orange border across every panel and floating OS window, replacing thick chrome bezels.
++        let focused = self.app.ui.focused == *panel;
++        let orange = if focused { egui::Color32::from_rgb(0xff, 0x8c, 0x00) } else { egui::Color32::from_rgb(0x9a, 0x52, 0x00) };
++        ui.painter().rect_stroke(rect, 0.0, egui::Stroke::new(1.0, orange), egui::StrokeKind::Inside);
++        let vp_id = ui.ctx().viewport_id();
++        if vp_id != egui::ViewportId::ROOT {
++            ui.painter().rect_stroke(ui.ctx().viewport_rect(), 0.0, egui::Stroke::new(1.0, egui::Color32::from_rgb(0xff, 0x8c, 0x00)), egui::StrokeKind::Inside);
++        }
+     }
+ 
+     /// The Timeline's sequence tabs, while it shows any, after the group's own tabs.
+diff --git a/crates/ui-egui/src/framework.rs b/crates/ui-egui/src/framework.rs
+index 4d5c78e..95f0000 100644
+--- a/crates/ui-egui/src/framework.rs
++++ b/crates/ui-egui/src/framework.rs
+@@ -218,7 +218,14 @@ pub fn before_input(ctx: &Context, app: &mut FilmcraftApp) {
+         let commands = commands.states(&app.command_states).overrides(app.session.shortcuts.overrides_for_current()).paste_reads_clipboard(true);
+         let mut root = appearance::app_root_env(app, &system).scale(Scale::new(ctx.zoom_factor()));
+         if let Some(theme) = app.theme.theme(root.theme_id()) {
+-            root = root.library_theme(Arc::new(theme));
++            let mut def = theme;
++            appearance::pin_orange_borders(&mut def);
++            root = root.library_theme(Arc::new(def));
++        } else if let Some(base) = craft::theme::builtins().first() {
++            let mut def = base.clone();
++            def.id = root.theme_id().clone();
++            appearance::pin_orange_borders(&mut def);
++            root = root.library_theme(Arc::new(def));
+         }
+         let mut input = FrameInput::new(root).commands(commands);
+         if let Some(host) = host {
+diff --git a/crates/ui-egui/src/menus.rs b/crates/ui-egui/src/menus.rs
+index b4478c1..49fe7ad 100644
+--- a/crates/ui-egui/src/menus.rs
++++ b/crates/ui-egui/src/menus.rs
+@@ -44,6 +44,7 @@ pub const UI_COMMANDS: &[UiCommand] = &[
+     uic!("export.quickWorkArea", "Quick Export Work Area (47)", ["File"], Some("Alt+Shift+E")),
+     uic!("window.toggleFloatActivePanel", "Float / Dock Active Panel (47)", ["Window"], Some("Alt+Shift+F")),
+     uic!("window.cycleFloatingFocus", "Cycle Floating Windows (47)", ["Window"], Some("Alt+F6")),
++    uic!("window.moveToNextMonitor", "Send Panel to Next Monitor (47)", ["Window"], Some("Alt+F7")),
+     uic!("window.restoreWorkspace", "Restore Workspace", [], None),
+     uic!("app.language.english", "English", ["Edit", "Language"], None),
+     // Alphabetical by the language's own name after English. Settings ▸ General ▸ Interface
+@@ -1312,6 +1313,9 @@ fn route_command(
+     if id == "window.cycleFloatingFocus" {
+         return crate::custom_windows::cycle_floating_focus(app, ctx);
+     }
++    if id == "window.moveToNextMonitor" {
++        return crate::custom_windows::move_active_panel_to_next_monitor(app, ctx);
++    }
+     if id == "view.appearanceMode.next" {
+         crate::panels::settings::cycle_appearance(app, ctx);
+         return Ok(json!({"appearanceMode": app.session.prefs.appearance.appearance_mode}));
+diff --git a/crates/ui-egui/src/sizes.json b/crates/ui-egui/src/sizes.json
+index ee9fd79..7498cc9 100644
+--- a/crates/ui-egui/src/sizes.json
++++ b/crates/ui-egui/src/sizes.json
+@@ -8,7 +8,17 @@
+     "size.fader.least": 170,
+     "size.page.action": 40,
+     "size.plot.editor": 260,
+-    "size.pane.gap": 4,
++    "size.pane.gap": 1,
++    "size.handle.sm": 2,
++    "space.pad.regular": 2,
++    "space.pad.control": 2,
++    "space.inset.screen": 1,
++    "radius.panel": 0,
++    "radius.surface": 2,
++    "radius.window": 2,
++    "stroke.thin": 1,
++    "stroke.medium": 1,
++    "stroke.focus": 1,
+     "size.popover_max": 340,
+     "size.popup_min": 64,
+     "size.dialog.message_button": 30,

@@ -1,0 +1,220 @@
+diff --git a/crates/engine/src/cmd/frontend.rs b/crates/engine/src/cmd/frontend.rs
+index 7f276a1..4c28f9e 100644
+--- a/crates/engine/src/cmd/frontend.rs
++++ b/crates/engine/src/cmd/frontend.rs
+@@ -104,6 +104,7 @@ pub fn specs() -> Vec<CommandSpec> {
+         fe!("window.resetWorkspace", "Reset to Saved Layout", ["Window", "Workspace"], None, "{}", always),
+         fe!("window.toggleFloatActivePanel", "Float / Dock Active Panel (47)", ["Window"], Some("Alt+Shift+F"), "{}", always),
+         fe!("window.cycleFloatingFocus", "Cycle Floating Windows (47)", ["Window"], Some("Alt+F6"), "{}", always),
++        fe!("window.moveToNextMonitor", "Send Panel to Next Monitor (47)", ["Window"], Some("Alt+F7"), "{}", always),
+         fe!("comp.flowchart", "Composition Flowchart", ["Composition"], Some("Cmd+Shift+F11"), "{}", always),
+         fe!("comp.miniFlowchart", "Composition Mini-Flowchart", ["Composition"], Some("Tab"), "{}", has_comp),
+         fe!("layer.openLayer", "Open Layer", ["Layer"], None, "{layer?}", has_layers),
+diff --git a/crates/engine/src/menus.rs b/crates/engine/src/menus.rs
+index 0ae27b5..10627a8 100644
+--- a/crates/engine/src/menus.rs
++++ b/crates/engine/src/menus.rs
+@@ -1304,6 +1304,7 @@ Window
+   Timeline | window.panel {"panel":"timeline"}
+   Float / Dock Active Panel (47) | window.toggleFloatActivePanel
+   Cycle Floating Windows (47) | window.cycleFloatingFocus
++  Send Panel to Next Monitor (47) | window.moveToNextMonitor
+   @dynamic:openViewers
+   ---
+   Create Nulls From Paths | window.panel {"panel":"createNullsFromPaths"}
+diff --git a/crates/ui-egui/src/app/frame.rs b/crates/ui-egui/src/app/frame.rs
+index 622b563..0bd839e 100644
+--- a/crates/ui-egui/src/app/frame.rs
++++ b/crates/ui-egui/src/app/frame.rs
+@@ -626,12 +626,13 @@ impl EffectcraftApp {
+         let header_h = 40.0;
+         let header = egui::Rect::from_min_size(egui::pos2(full.min.x, top), egui::vec2(full.width(), header_h));
+         header::show(self, ui, header);
+-        let body = egui::Rect::from_min_max(egui::pos2(full.min.x + 4.0, header.max.y + 2.0), egui::pos2(full.max.x - 4.0, full.max.y - 4.0));
++        let body = egui::Rect::from_min_max(egui::pos2(full.min.x + 1.0, header.max.y + 1.0), egui::pos2(full.max.x - 1.0, full.max.y - 1.0));
+         crate::color_picker::note_dialog(&ctx, self.dialog);
+         // After the shortcuts, menus and header, which can replace the project (New, Open).
+         self.ui.timeline.scope_links(self.session.script_ui.project_epoch);
+         panels::effect_controls::scope_lock(self);
+         self.dock_area(ui, body);
++        ui.painter().rect_stroke(full, 0.0, egui::Stroke::new(1.0, egui::Color32::from_rgb(0xff, 0x8c, 0x00)), egui::StrokeKind::Inside);
+         #[cfg(not(target_arch = "wasm32"))]
+         prefs_live::dropped_files(self, ui, full);
+         if !tab_had_widget_focus {
+diff --git a/crates/ui-egui/src/dock_ui.rs b/crates/ui-egui/src/dock_ui.rs
+index d21e790..6af3ef4 100644
+--- a/crates/ui-egui/src/dock_ui.rs
++++ b/crates/ui-egui/src/dock_ui.rs
+@@ -431,6 +431,7 @@ impl EffectcraftApp {
+         }
+         self.forward_window_input(&ctx, &windows, &focused_windows, window_files);
+         self.live_dock.windows = windows;
++        crate::custom_windows::apply_pending_monitor_move(self, &ctx);
+         // A press in a panel's body, a tab picked, or key focus moving to a group focuses that panel.
+         let moved = focused != self.live_dock.focused;
+         self.live_dock.focused = focused;
+@@ -606,7 +607,7 @@ pub(crate) struct LiveDock {
+     /// Where a command floats a panel without a rect.
+     float_space: Option<FloatSpace<PanelKind>>,
+     /// The OS windows the floating windows showed in, named by their first panel.
+-    windows: Vec<(PanelKind, egui::ViewportId)>,
++    pub(crate) windows: Vec<(PanelKind, egui::ViewportId)>,
+     /// The panel whose group held key focus.
+     focused: Option<PanelKind>,
+ }
+@@ -655,7 +656,12 @@ impl PanelSpecs<PanelKind> for DockSpecs {
+         let id = panel.id();
+         let Some(row) = self.rows.iter().find(|row| row.panel == id) else { return PanelSpec::new(panel.title()).host_body() };
+         // Every panel body is EffectCraft's own egui code: the dock runs it with the window's style.
++        let kind = match panel {
++            PanelKind::Composition | PanelKind::Layer | PanelKind::Footage | PanelKind::Viewer(_) => craft_host::target::WindowKind::Document,
++            _ => craft_host::target::WindowKind::Tool,
++        };
+         let mut spec = PanelSpec::new(row.label.clone()).host_body();
++        spec.window_kind = kind;
+         if let Some(swatch) = row.swatch {
+             spec = spec.swatch(swatch.map(srgba));
+         }
+@@ -736,9 +742,16 @@ impl DockPanels<PanelKind> for EffectPanels<'_> {
+         }
+         // The body fills its frame; allocating it lets a floated panel keep its full size.
+         ui.allocate_rect(rect, Sense::hover());
+-        // Painted after the body so child backgrounds cannot hide the focus outline.
+-        if self.app.ui.focused == *panel {
+-            ui.painter().rect_stroke(rect, 0.0, Stroke::new(1.0, t.focus), StrokeKind::Inside);
++        // Painted after the body so child backgrounds cannot hide the focus or hairline border.
++        let border = if self.app.ui.focused == *panel {
++            t.focus
++        } else {
++            egui::Color32::from_rgb(0x9a, 0x52, 0x00)
++        };
++        ui.painter().rect_stroke(rect, 0.0, Stroke::new(1.0, border), StrokeKind::Inside);
++        if native {
++            let vp_rect = ui.ctx().viewport_rect();
++            ui.painter().rect_stroke(vp_rect, 0.0, Stroke::new(1.0, t.focus), StrokeKind::Inside);
+         }
+     }
+ 
+diff --git a/crates/ui-egui/src/framework.rs b/crates/ui-egui/src/framework.rs
+index b1080aa..227236c 100644
+--- a/crates/ui-egui/src/framework.rs
++++ b/crates/ui-egui/src/framework.rs
+@@ -85,6 +85,54 @@ fn command_overrides() -> Arc<Overrides> {
+         .clone()
+ }
+ 
++fn thin_orange_sizes() -> Arc<craft_theme::AppSizes> {
++    static SIZES: OnceLock<Arc<craft_theme::AppSizes>> = OnceLock::new();
++    Arc::clone(SIZES.get_or_init(|| {
++        const JSON: &[u8] = br#"{"all":{"size.handle.sm":2,"space.pad.regular":2,"space.pad.control":2,"space.inset.screen":1,"radius.panel":0,"radius.surface":2,"radius.window":2,"stroke.thin":1,"stroke.medium":1,"stroke.focus":1}}"#;
++        Arc::new(craft_theme::AppSizes::parse_or_default(JSON))
++    }))
++}
++
++fn pin_orange_borders(def: &mut craft_theme::ThemeDef) {
++    use craft_theme::{ColorToken, Rgba};
++    let pins: [(ColorToken, Rgba); 5] = [
++        (ColorToken::LineFocus, Rgba::rgb(0xff, 0x8c, 0x00)),
++        (ColorToken::LineOutline, Rgba::rgb(0xe8, 0x7e, 0x00)),
++        (ColorToken::LineFrame, Rgba::rgb(0xd8, 0x74, 0x00)),
++        (ColorToken::LineBorder, Rgba::rgb(0xb8, 0x62, 0x00)),
++        (ColorToken::LineDivider, Rgba::rgb(0x7a, 0x3f, 0x00)),
++    ];
++    let apply = |set: &mut craft_theme::ModePins| {
++        for mode_pins in [&mut set.light, &mut set.dark] {
++            for (tok, col) in pins {
++                mode_pins.refs.remove(&tok);
++                mode_pins.colors.insert(tok, col);
++            }
++        }
++    };
++    apply(&mut def.pins);
++    apply(&mut def.high_contrast);
++    for ov in def.apps.values_mut() {
++        apply(&mut ov.pins);
++        apply(&mut ov.high_contrast);
++    }
++}
++
++fn thin_orange_theme() -> Option<Arc<craft_theme::ThemeDef>> {
++    static THEME: OnceLock<Option<Arc<craft_theme::ThemeDef>>> = OnceLock::new();
++    THEME
++        .get_or_init(|| {
++            let base = craft_theme::builtins().first()?;
++            let mut def = base.clone();
++            if let Ok(id) = craft_theme::ThemeId::parse("editor47-orange") {
++                def.id = id;
++            }
++            pin_orange_borders(&mut def);
++            Some(Arc::new(def))
++        })
++        .clone()
++}
++
+ impl EffectcraftApp {
+     /// The framework's part of `App::raw_input_hook`, once per frame before the first pass: takes what the runtime
+     /// gathered since the last frame and gives the coming passes the root values (theme mode and interface scale).
+@@ -102,7 +150,11 @@ impl EffectcraftApp {
+         self.forwarded.clips.extend(clipboard_events(&output));
+         let mode = if self.tokens.kind.is_light() { craft_theme::Mode::Light } else { craft_theme::Mode::Dark };
+         let scale = self.session.prefs.appearance.ui_scale as f32 / 100.0;
+-        let root = RootEnv::new().mode(mode).scale(Scale::new(scale));
++        let mut root = RootEnv::new().mode(mode).scale(Scale::new(scale));
++        root.sizes = thin_orange_sizes();
++        if let Some(theme) = thin_orange_theme() {
++            root = root.library_theme(theme);
++        }
+         let app_modal = self.floats_blocked(ctx).then_some(ViewportId::ROOT);
+         FrameInput::new(root).commands(CommandInput::new().overrides(command_overrides())).host(Arc::clone(&self.framework_host)).app_modal(app_modal)
+     }
+diff --git a/crates/ui-egui/src/menus/frontend.rs b/crates/ui-egui/src/menus/frontend.rs
+index 0bf3ca7..bca0ee1 100644
+--- a/crates/ui-egui/src/menus/frontend.rs
++++ b/crates/ui-egui/src/menus/frontend.rs
+@@ -635,6 +635,7 @@ pub fn frontend(app: &mut EffectcraftApp, ctx: &egui::Context, id: &str, p: Valu
+         }
+         "window.toggleFloatActivePanel" => crate::custom_windows::toggle_float_active_panel(app, ctx)?,
+         "window.cycleFloatingFocus" => crate::custom_windows::cycle_floating_focus(app, ctx)?,
++        "window.moveToNextMonitor" => crate::custom_windows::move_active_panel_to_next_monitor(app, ctx)?,
+         _ => return Err(format!("`{id}` is not a frontend command")),
+     })
+ }
+diff --git a/crates/ui-egui/src/theme.rs b/crates/ui-egui/src/theme.rs
+index 1fb3d8b..d974659 100644
+--- a/crates/ui-egui/src/theme.rs
++++ b/crates/ui-egui/src/theme.rs
+@@ -144,7 +144,7 @@ impl Tokens {
+             panel_bg: Color32::from_rgb(0x23, 0x23, 0x23),
+             tab_text: Color32::from_rgb(0x9a, 0x9a, 0x9a),
+             tab_text_active: Color32::from_rgb(0xe3, 0xe3, 0xe3),
+-            focus: Color32::from_rgb(0x2d, 0x8c, 0xeb),
++            focus: Color32::from_rgb(0xff, 0x8c, 0x00),
+             accent: Color32::from_rgb(0x2d, 0x8c, 0xeb),
+             accent_hover: Color32::from_rgb(0x4a, 0xa0, 0xf5),
+             text: Color32::from_rgb(0xc8, 0xc8, 0xc8),
+@@ -184,9 +184,9 @@ impl Tokens {
+             expr_bg: Color32::from_rgb(0x1a, 0x1a, 0x1a),
+             expr_text: Color32::from_rgb(0xe8, 0x7c, 0x5c),
+             labels: default_labels(),
+-            radius: 6.0,
+-            radius_sm: 3.0,
+-            gap: 4.0,
++            radius: 2.0,
++            radius_sm: 1.0,
++            gap: 1.0,
+             tab_h: 30.0,
+             row_h: 19.0,
+         };
+@@ -596,9 +596,9 @@ pub fn apply_visuals(ctx: &egui::Context, t: &Tokens) {
+     v.selection.bg_fill = t.accent;
+     v.selection.stroke = Stroke::new(1.0, Color32::WHITE);
+     v.hyperlink_color = t.accent;
+-    v.window_stroke = Stroke::new(1.0, t.field_border);
+-    v.window_corner_radius = egui::CornerRadius::same(8);
+-    v.menu_corner_radius = egui::CornerRadius::same(6);
++    v.window_stroke = Stroke::new(1.0, Color32::from_rgb(0xff, 0x8c, 0x00));
++    v.window_corner_radius = egui::CornerRadius::same(2);
++    v.menu_corner_radius = egui::CornerRadius::same(2);
+     v.popup_shadow = egui::epaint::Shadow { offset: [0, 6], blur: 20, spread: 0, color: Color32::from_black_alpha(150) };
+     v.window_shadow = egui::epaint::Shadow { offset: [0, 10], blur: 36, spread: 0, color: Color32::from_black_alpha(170) };
+     for w in [&mut v.widgets.noninteractive, &mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {

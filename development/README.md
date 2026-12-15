@@ -26,6 +26,12 @@
 
 > راهنمای کامل شورتکات‌ها، امکانات هر ۱۸ پچ و نحوهٔ بیلد دستی از سورس: [`development/soundcraft/README.md`](soundcraft/README.md)
 
+### اجرای مستقیم **FilmCraft 47** (`v0.21.1-47.2`) و **EffectCraft 47** (`v0.26.0-47.2`)
+- **FilmCraft 47 (تدوین ویدیو):** فایل محلی `development/filmcraft/FilmCraft 47 v0.21.1-47.2.exe` (`~146 MB`) — تگ: `filmcraft-v0.21.1-47.2` | [GitHub Releases (.exe + .zip)](https://github.com/shahab47/Editor_47/releases/tag/filmcraft-v0.21.1-47.2) | [نسخهٔ ZIP (~60 MB)](https://github.com/shahab47/Editor_47/releases/download/filmcraft-v0.21.1-47.2/filmcraft-47-v0.21.1-47.2-win-x64.zip) | [راهنما](filmcraft/README.md)
+- **EffectCraft 47 (موشن‌گرافیک و VFX):** فایل محلی `development/effectcraft/EffectCraft 47 v0.26.0-47.2.exe` (`~116 MB`) — تگ: `effectcraft-v0.26.0-47.2` | [GitHub Releases (.exe + .zip)](https://github.com/shahab47/Editor_47/releases/tag/effectcraft-v0.26.0-47.2) | [نسخهٔ ZIP (~49 MB)](https://github.com/shahab47/Editor_47/releases/download/effectcraft-v0.26.0-47.2/effectcraft-47-v0.26.0-47.2-win-x64.zip) | [راهنما](effectcraft/README.md)
+- **نکتهٔ محدودیت ۱۰۰ مگابایت گیت‌هاب:** فایل اجرایی `SoundCraft 47` (`~62 MB`) مستقیم در گیت نگه‌داری می‌شود، اما به‌دلیل حجم بالای `100 MB` باینری‌های `FilmCraft 47` و `EffectCraft 47`، نسخهٔ `.exe` روی دیسک کنار پروژه ساخته شده و در گیت‌ایگنور است تا `git push` رد نشود؛ فایل‌های `.exe` و `.zip` هر دو برای دانلود مستقیم در **GitHub Releases** منتشر می‌شوند.
+- **استاندارد فایل‌های HTML در تایم‌لاین (`HTML-MEDIA-1.0`):** [`HTML_MEDIA_STANDARD.md`](HTML_MEDIA_STANDARD.md)
+
 ---
 
 ## ۱. ساختار استاندارد هر برنامه داخل `development/`
@@ -35,11 +41,14 @@
 ```text
 development/
 ├── README.md                                # [Git ✅] راهنما و قوانین کلان بخش توسعه (همین فایل)
+├── HTML_MEDIA_STANDARD.md                   # [Git ✅] استاندارد HTML-MEDIA-1.0 برای ورود HTML به تایم‌لاین
 ├── _template/                               # [Git ✅] قالب استاندارد برای افزودن برنامهٔ جدید
 │   ├── README.md
 │   ├── upstream.json
 │   └── patches/.gitkeep
 │
+├── filmcraft/                               # [فعال ✅ — FilmCraft 47 v0.21.1-47.2] ۹ پچ + آیکون ۴۷ + HTML-MEDIA-1.0
+├── effectcraft/                             # [فعال ✅ — EffectCraft 47 v0.26.0-47.2] ۹ پچ + آیکون ۴۷ + HTML-MEDIA-1.0
 └── soundcraft/                              # [فعال ✅ — SoundCraft 47 v0.21.0-47.8] ۱۸ پچ + آیکون ۴۷ + بیلد یک‌دستوری
     ├── SoundCraft 47 v0.21.0-47.8.exe       # [Git ✅] دقیقاً آخرین نسخهٔ بیلدشده با نام رسمی (قدیمی‌ها همیشه حذف می‌شوند!)
     ├── README.md                            # [Git ✅] راهنمای اجرا، شرح دقیق هر پچ، نکات استفاده، نحوهٔ بیلد و انتشار
