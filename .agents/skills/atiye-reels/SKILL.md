@@ -22,3 +22,14 @@ description: >-
    python atiye/reels/scripts/check_reels_srt.py --srt "<output.srt>" --media "<source_path>"
    ```
 4. **پروتکل ثبت تجربیات:** هر تغییر قانونی یا تجربهٔ جدید را همزمان در [`atiye/reels/SKILL.md`](../../../atiye/reels/SKILL.md) و [`atiye/reels/docs/logs/`](../../../atiye/reels/docs/logs/) ثبت کنید.
+
+## Routing & State
+
+| نوع کار | چه چیزی بخوان |
+|---|---|
+| قوانین زیرنویس، زمان‌بندی، تک‌خطی و شکست جمله | [`atiye/reels/SKILL.md`](../../../atiye/reels/SKILL.md) (فقط همین یک فایل) |
+| اعتبارسنجی `.srt`، مسیر خروجی امن، خطای ابزار | [`atiye/reels/README.md`](../../../atiye/reels/README.md) + `python atiye/reels/scripts/check_reels_srt.py --selftest` |
+
+- اگر برای همین کلیپ `docs/state/<clip>/state.json` موجود و `fresh` است، ورودی‌ها را دوباره تحلیل نکن (این ماژول فعلاً state نمی‌نویسد؛ قاعده برای آینده است).
+- پروتکل حافظه: [`shared/docs/project_state_protocol.md`](../../../shared/docs/project_state_protocol.md) · خطاهای تأییدشدهٔ CLI: [`shared/docs/soundcraft_cli_notes.md`](../../../shared/docs/soundcraft_cli_notes.md)
+- دو خطای پیاپی در یک دستور ⇒ توقف و گزارش به کاربر.

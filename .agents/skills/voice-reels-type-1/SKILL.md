@@ -25,3 +25,14 @@ Read and follow the complete standalone module documentation:
    python reels/voice_type_1/scripts/render_reel.py --preview-only
    python reels/voice_type_1/scripts/render_reel.py
    ```
+
+## Routing & State
+
+| نوع کار | چه چیزی بخوان |
+|---|---|
+| معماری رندر، پلیر اینستاگرام، زوم و افکت نور | [`reels/voice_type_1/SKILL.md`](../../../reels/voice_type_1/SKILL.md) (فقط همین یک فایل) |
+| آماده‌سازی کلیپ، حفاظت فایل خام، خطای ابزار | [`reels/voice_type_1/README.md`](../../../reels/voice_type_1/README.md) + [`reels/voice_type_1/docs/WORKFLOW_ARCHITECTURE.md`](../../../reels/voice_type_1/docs/WORKFLOW_ARCHITECTURE.md) فقط در صورت نیاز |
+
+- اگر `docs/state/<clip>/state.json` موجود و `fresh` است، ورودی‌ها (پوستر/صدا) را دوباره تحلیل نکن (این ماژول فعلاً state نمی‌نویسد؛ قاعده برای آینده است).
+- پروتکل حافظه: [`shared/docs/project_state_protocol.md`](../../../shared/docs/project_state_protocol.md) · خطاهای تأییدشدهٔ CLI: [`shared/docs/soundcraft_cli_notes.md`](../../../shared/docs/soundcraft_cli_notes.md)
+- دو خطای پیاپی در یک دستور ⇒ توقف و گزارش به کاربر.
