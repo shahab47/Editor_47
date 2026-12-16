@@ -82,3 +82,6 @@ reels/voice_type_1/studio/public/*
 
 # Bistoori Plus raw episode folders (docs/scripts/assets of the module stay tracked)
 bistoori plus/Podcast/
+
+# Superpowers SDD workspace (per-plan ledger/briefs, never committed)
+.superpowers/

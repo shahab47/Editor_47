@@ -76,6 +76,7 @@ Editor_47/
 ### قوانین دائمی ساختار، نام‌گذاری و بخش عمومی (`shared/`)
 - **قانون اجباری نام‌گذاری (`lowercase`):** نام تمام پوشه‌های پروژه و مدیوم (`<project>/<medium>/`) در این مخزن باید همیشه با **حروف کوچک انگلیسی و بدون فاصله** (`lowercase` / `snake_case` / `kebab-case`) باشد — مانند `atiye/reels/`، `sepanj/podcast/`، `sepanj/video/` و `shared/`. هرگز از حروف بزرگ (مانند `Atiye/Reels`) یا فاصله برای نام مسیرهای اصلی استفاده نکنید تا روی ویندوز، مک، لینوکس و گیت‌هاب همیشه هماهنگ بماند.
 - **بخش عمومی مشترک (`shared/`):** ابزارها، اسکریپت‌ها و دارایی‌های عمومی قابل استفاده در چند پروژه (مانند `env_config.py`، `raw_guard.py`، `srt_validator.py`) باید در `shared/` نگهداری شوند تا تمپلیت‌ها از هم متمایز نشوند و کد تکراری نسازید؛ فایل‌های ایستای اختصاصی **هر برند/تمپلیت** (در صورت نیاز، `< 15 MB`) در `<project>/<medium>/assets/` همان ماژول قرار می‌گیرند.
+- **مسیریابی اسکیل و حافظهٔ پروژه (State-First):** پیش از هر کار فقط entrypoint همان دسته در `.agents/skills/` خوانده می‌شود و پیش از هر تحلیل ساختاری، وضعیت پروژه از `docs/state/<episode>/state.json` بررسی می‌شود. پروتکل کامل: [shared/docs/project_state_protocol.md](shared/docs/project_state_protocol.md) · معماری و تصمیم‌ها: [docs/superpowers/specs/2026-12-16-project-memory-and-skill-routing-design.md](docs/superpowers/specs/2026-12-16-project-memory-and-skill-routing-design.md)
 
 ---
 
