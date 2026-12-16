@@ -88,3 +88,9 @@ description: >-
 1. با `ffprobe` مشخصات فایل نهایی (`podcast_ep<N>_full_1080p_1mbps.mp4`) را تایید کن.
 2. فریم‌های استخراج‌شده (`verify_5s_banner.jpg`، `verify_5m15s_banner.jpg`، `verify_mid.jpg`، `verify_near_end.jpg`) را با `read_file` بررسی بصری کن.
 3. لاگ اجرایی و هر تجربهٔ جدید را در `sepanj/video/docs/logs/ep<N>_log.md` ثبت کن.
+
+---
+
+## خطا و رفتار نامشخص
+
+اگر اسکریپتی خطا داد یا پیام خروجی مشکوک بود (مثل `Assertion failed: UV_HANDLE_CLOSING` که طبیعی است) به [references/troubleshooting.md](references/troubleshooting.md) مراجعه کن؛ دو خطای پیاپی ⇒ توقف و گزارش به کاربر.
