@@ -198,9 +198,11 @@ def render_markdown(state: dict) -> str:
     human = state.get("last_human_change") or {}
     if human:
         s = human.get("summary") or {}
+        shift = s.get("shift_s")
+        shift_txt = f"{shift:+.3f}s" if isinstance(shift, (int, float)) else "-"
         lines.append(
             "- **آخرین تغییر انسان:** "
-            f"{human.get('time')} | شیفت سراسری: {s.get('shift_s')}s"
+            f"{human.get('time')} | شیفت سراسری: {shift_txt}"
             f" | برش دستی: {s.get('global_human_cuts_count', '-')}"
         )
     else:

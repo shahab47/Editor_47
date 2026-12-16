@@ -1,0 +1,181 @@
+{
+  "schema_version": 1,
+  "skill": "sepanj-podcast",
+  "episode": "sepanj6",
+  "generated_at": "2026-12-16T07:03:11",
+  "project": {
+    "path": "D:\\Editor_47-main\\sepanj\\podcast\\episodes\\sepanj6\\sepanj 6.scraft",
+    "sha256": "72b67a499d85e07bf3cf3b0867ebcf9b1b7ecb7e430c254f70b10950ef2f67c3",
+    "size": 2271466,
+    "mtime": "2026-12-16T06:07:41"
+  },
+  "structure": {
+    "tracks": [
+      {
+        "name": "Guests",
+        "kind": "audio",
+        "clip_count": 417
+      },
+      {
+        "name": "Master 1",
+        "kind": "master",
+        "clip_count": 0
+      },
+      {
+        "name": "Music",
+        "kind": "audio",
+        "clip_count": 12
+      },
+      {
+        "name": "ghanad 6",
+        "kind": "audio",
+        "clip_count": 469
+      },
+      {
+        "name": "jadid 6",
+        "kind": "audio",
+        "clip_count": 893
+      },
+      {
+        "name": "shayan 6",
+        "kind": "audio",
+        "clip_count": 450
+      }
+    ],
+    "music_slots": [
+      {
+        "clip_id": 25,
+        "name": "intro sepanj 6",
+        "source_base": "intro sepanj 6_01.wav",
+        "start_s": 9.95,
+        "end_s": 44.924,
+        "gain_db": 0.0,
+        "fade_in_s": 0.0,
+        "fade_out_s": 0.0
+      },
+      {
+        "clip_id": 8479,
+        "name": "جعفر دالایی ادامه ویس",
+        "source_base": "جعفر دالایی ادامه ویس_01.wav",
+        "start_s": 495.242,
+        "end_s": 497.846,
+        "gain_db": -0.7,
+        "fade_in_s": 0.0,
+        "fade_out_s": 0.0
+      },
+      {
+        "clip_id": 8481,
+        "name": "جعفر دالایی ادامه ویس",
+        "source_base": "جعفر دالایی ادامه ویس_01.wav",
+        "start_s": 497.846,
+        "end_s": 590.367,
+        "gain_db": -0.7,
+        "fade_in_s": 0.0,
+        "fade_out_s": 0.0
+      },
+      {
+        "clip_id": 8418,
+        "name": "09 May Zadeh",
+        "source_base": "09 May Zadeh.wav",
+        "start_s": 1521.483,
+        "end_s": 1590.983,
+        "gain_db": -4.5,
+        "fade_in_s": 0.4,
+        "fade_out_s": 3.2
+      },
+      {
+        "clip_id": 6398,
+        "name": "تصنیف-1",
+        "source_base": "تصنیف-1.wav",
+        "start_s": 2789.539,
+        "end_s": 2881.998,
+        "gain_db": 0.0,
+        "fade_in_s": 0.0,
+        "fade_out_s": 2.831
+      },
+      {
+        "clip_id": 8413,
+        "name": "آهنگ های بهاره خامنه پور",
+        "source_base": "آهنگ های بهاره خامنه پور.wav",
+        "start_s": 3701.525,
+        "end_s": 3815.3,
+        "gain_db": -10.56,
+        "fade_in_s": 0.4,
+        "fade_out_s": 3.5
+      },
+      {
+        "clip_id": 8420,
+        "name": "Delkash-06-Sokot-Shab",
+        "source_base": "Delkash-06-Sokot-Shab.wav",
+        "start_s": 4243.976,
+        "end_s": 4315.976,
+        "gain_db": -4.2,
+        "fade_in_s": 0.4,
+        "fade_out_s": 3.2
+      },
+      {
+        "clip_id": 8422,
+        "name": "gholamhossein_banan_royae_hasti",
+        "source_base": "gholamhossein_banan_royae_hasti.wav",
+        "start_s": 5255.18,
+        "end_s": 5326.68,
+        "gain_db": -5.9,
+        "fade_in_s": 0.4,
+        "fade_out_s": 3.2
+      },
+      {
+        "clip_id": 8414,
+        "name": "آهنگ های بهاره خامنه پور (2)",
+        "source_base": "آهنگ های بهاره خامنه پور _2_.wav",
+        "start_s": 6213.784,
+        "end_s": 6299.858,
+        "gain_db": 0.0,
+        "fade_in_s": 0.524,
+        "fade_out_s": 5.392
+      },
+      {
+        "clip_id": 8619,
+        "name": "Iraj Bastami - Barge Khazan (320)",
+        "source_base": "Iraj Bastami - Barge Khazan _320_.wav",
+        "start_s": 6770.156,
+        "end_s": 6833.956,
+        "gain_db": -6.8,
+        "fade_in_s": 0.4,
+        "fade_out_s": 3.5
+      },
+      {
+        "clip_id": 8424,
+        "name": "Golpa - Shekaste (320)",
+        "source_base": "Golpa - Shekaste _320_.wav",
+        "start_s": 7614.8,
+        "end_s": 7681.6,
+        "gain_db": 4.0,
+        "fade_in_s": 0.35,
+        "fade_out_s": 3.0
+      },
+      {
+        "clip_id": 8426,
+        "name": "Shahram Nazeri - Mano To Musics-Fa",
+        "source_base": "Shahram Nazeri - Mano To Musics-Fa.wav",
+        "start_s": 8409.266,
+        "end_s": 8485.921,
+        "gain_db": -6.8,
+        "fade_in_s": 1.691,
+        "fade_out_s": 8.701
+      }
+    ],
+    "timeline_duration_s": 8485.92
+  },
+  "last_ai_change": {
+    "time": "2026-12-16T07:04:34",
+    "stage": "phase19_move_homayoun_barge",
+    "tool": "project_diff.py",
+    "summary": "6 tracks / 2241 clips",
+    "sha256_after": "72b67a499d85e07bf3cf3b0867ebcf9b1b7ecb7e430c254f70b10950ef2f67c3",
+    "sha256_before": "72b67a499d85e07bf3cf3b0867ebcf9b1b7ecb7e430c254f70b10950ef2f67c3"
+  },
+  "last_human_change": null,
+  "pending_review": false,
+  "analysis_cache": {},
+  "notes": []
+}
