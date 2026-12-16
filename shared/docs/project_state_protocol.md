@@ -91,7 +91,7 @@ python shared/scripts/project_state.py --check --module "<module_dir>" --episode
     "summary": {"global_human_cuts_count": 0, "shift_s": -77.307}
   },
   "pending_review": false,
-  "analysis_cache": {"<sha256-of-audio>": "analysis/<key>.json"},
+  "analysis_cache": {},
   "notes": []
 }
 ```
@@ -112,9 +112,14 @@ python shared/scripts/project_state.py --check --module "<module_dir>" --episode
 | نام و تعداد کلیپ هر لاین | متن کامل ترنسکریپت |
 | `Music`/`Guests` به‌صورت **سطح-کلیپ** (start/length/offset/gain/fade/source) | تمام کلیپ‌های لاین گویندگان (فقط خلاصه) |
 | خلاصهٔ تغییر انسان (شیفت سراسری، برش‌ها، قفل میکسر) | نمونه‌های صوتی پیش‌نمایش (فقط در `scratch/`) |
-| کش تحلیل به‌صورت ارجاع به فایل JSON در `analysis/` | خود فایل تحلیل با حجم بزرگ |
+| کش تحلیل به‌صورت فایل JSON جدا در `analysis/` (کلید = هش فایل صوتی + پارامترها) | خود فایل تحلیل با حجم بزرگ |
 
 هدف: `state.json` زیر چند صد کیلوبایت بماند تا خواندنش ارزان باشد.
+
+> کلید `analysis_cache` در schema فعلاً **رزرو** است و هیچ اسکریپتی آن را پر نمی‌کند؛ کش تحلیل‌ها فایل‌به‌فایل داخل `analysis/` نوشته می‌شود. برای استفاده از کش `music_analyzer.py`:
+> ```powershell
+> python sepanj/podcast/scripts/music_analyzer.py --songs "<song.mp3>" --cache-dir "sepanj/podcast/docs/state/<episode>/analysis"
+> ```
 
 ---
 
