@@ -30,3 +30,16 @@
    ```powershell
    python shared/scripts/srt_validator.py --selftest
    ```
+4. **`project_state.py`**: حافظهٔ پایدار و ماشین‌خوان وضعیت پروژه (هش فایل پروژه + خلاصهٔ ساختار) و پاسخ به «آیا پروژه از آخرین ثبت ماشین تغییر کرده؟» در چند میلی‌ثانیه — `missing` / `fresh` / `changed`. جزئیات: [docs/project_state_protocol.md](docs/project_state_protocol.md)
+   ```powershell
+   python shared/scripts/project_state.py --selftest
+   python shared/scripts/project_state.py --check --module "sepanj/podcast" --episode sepanj6 --project "<project.scraft>"
+   ```
+
+---
+
+## طرح‌ها و اسناد پایه
+
+- **[docs/project_state_protocol.md](docs/project_state_protocol.md)** — ✅ **پیاده‌سازی‌شده.** پروتکل `docs/state/<episode>/state.json` + `STATE.md`، قرارداد سه‌حالتهٔ `missing`/`fresh`/`changed` و قاعدهٔ «اول state، بعد تحلیل».
+- **[docs/soundcraft_cli_notes.md](docs/soundcraft_cli_notes.md)** — ✅ **پیاده‌سازی‌شده.** رفتارهای تأییدشده و خطاهای تکرارشوندهٔ SoundCraft CLI + قاعدهٔ توقف پس از دو خطا.
+- **[docs/edit_learning_loop.md](docs/edit_learning_loop.md)** — 📝 طرح و قانون «چرخهٔ یادگیری از اختلاف ادیت انسان و ماشین» (`A4.3`) برای سپنج و بیستوری پلاس (**پیاده‌سازی‌نشده**؛ مستقل از حافظهٔ پروژه). موتور مشترک آیندهٔ آن `shared/scripts/edit_learning.py` خواهد بود؛ در حال حاضر فقط طرح و قانون ثبت شده و اسکریپت/پوشهٔ داده‌ای ساخته نشده است.
