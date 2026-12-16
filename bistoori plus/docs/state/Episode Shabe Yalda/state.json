@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "skill": "bistoori-plus-podcast",
+  "episode": "Episode Shabe Yalda",
+  "generated_at": "2026-12-16T07:09:18",
+  "project": {
+    "path": "D:\\Editor_47-main\\bistoori plus\\Podcast\\Episode Shabe Yalda\\scratch\\timeline.json",
+    "sha256": "6a0c2f05ab2a06c927e77b6e2a03d3447e093ddaa1f595451f52edb1cbecec9e",
+    "size": 3740,
+    "mtime": "2026-12-16T07:09:23",
+    "episode_json_path": null,
+    "episode_json_sha256": null
+  },
+  "structure": {
+    "timeline": [
+      {
+        "slot": "music_khali",
+        "start_s": 0.0,
+        "dur_s": 47.621,
+        "source": "MusicKhali Bistoori.mp3"
+      },
+      {
+        "slot": "guest_1",
+        "start_s": 47.621,
+        "dur_s": 473.571,
+        "source": "آرش رحیمی.m4a"
+      },
+      {
+        "slot": "song_1",
+        "start_s": 521.192,
+        "dur_s": 278.682,
+        "source": "آرش رحیمی آهنگ .mp3"
+      },
+      {
+        "slot": "guest_2",
+        "start_s": 799.874,
+        "dur_s": 243.521,
+        "source": "بهاره خامنه پور شب یلدا.m4a"
+      },
+      {
+        "slot": "song_2",
+        "start_s": 1043.395,
+        "dur_s": 236.787,
+        "source": "آهنگ بهاره خامنه پور.mp3"
+      },
+      {
+        "slot": "guest_3",
+        "start_s": 1280.182,
+        "dur_s": 198.507,
+        "source": "رضا باقر پور.m4a"
+      },
+      {
+        "slot": "guest_4",
+        "start_s": 1478.689,
+        "dur_s": 126.315,
+        "source": "رضا عمرانی.m4a"
+      },
+      {
+        "slot": "guest_5",
+        "start_s": 1605.004,
+        "dur_s": 20.715,
+        "source": "سینا جمالیان.m4a"
+      }
+    ],
+    "episode_number": null,
+    "total_s": 1625.719,
+    "missing_slots": [
+      "titraj",
+      "greeting",
+      "intro",
+      "opening_music",
+      "song_3",
+      "song_4",
+      "song_5",
+      "outro_variable",
+      "outro_fixed",
+      "outro_music"
+    ]
+  },
+  "last_ai_change": {
+    "time": "2026-12-16T07:09:23",
+    "stage": "build_plan",
+    "tool": "build_plan.py",
+    "summary": "8 slots / 10 missing",
+    "sha256_after": "6a0c2f05ab2a06c927e77b6e2a03d3447e093ddaa1f595451f52edb1cbecec9e",
+    "sha256_before": "6a0c2f05ab2a06c927e77b6e2a03d3447e093ddaa1f595451f52edb1cbecec9e"
+  },
+  "last_human_change": null,
+  "pending_review": false,
+  "analysis_cache": {},
+  "notes": []
+}
