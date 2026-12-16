@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -473,6 +474,76 @@ def detect_episode_number(episode_dir: Path, psd_path: Path) -> Optional[str]:
     return None
 
 
+# ---------------------------------------------------------------------------
+# Durable project state (`sepanj/video/docs/state/<episode>/state.json`)
+# ---------------------------------------------------------------------------
+
+def _load_project_state_module():
+    """Walk up to 6 parents looking for shared/scripts/project_state.py; import lazily."""
+    cur = SCRIPTS_DIR
+    for _ in range(6):
+        cand = cur / "shared" / "scripts" / "project_state.py"
+        if cand.exists():
+            if str(cand.parent) not in sys.path:
+                sys.path.insert(0, str(cand.parent))
+            try:
+                import project_state as ps
+                return ps
+            except Exception as exc:  # pragma: no cover - defensive only
+                print(f"[state] cannot import project_state.py: {exc}")
+                return None
+        if cur.parent == cur:
+            break
+        cur = cur.parent
+    return None
+
+
+def write_prepare_state(episode_dir, psd_path, audio_path, vis_json, total_frames):
+    """Record inputs + prepared artifacts so a later render can trust (or invalidate) them."""
+    ps = _load_project_state_module()
+    if ps is None:
+        print("[state] shared/scripts/project_state.py not found; skipping durable state")
+        return None
+    try:
+        episode = Path(episode_dir).name
+        state_path = ps.state_path(str(VIDEO_ROOT), episode)
+        state = ps.load_state(state_path) or ps.new_state("sepanj-video", episode)
+        st = vis_json.stat()
+        sha = ps.file_sha256(str(vis_json))
+        state["project"] = {
+            "path": str(vis_json),
+            "sha256": sha,
+            "size": st.st_size,
+            "mtime": datetime.fromtimestamp(st.st_mtime).isoformat(timespec="seconds"),
+        }
+        structure = state.setdefault("structure", {})
+        config_path = RUNTIME_DIR / "sepanj_config.json"
+        structure["inputs"] = [
+            {"role": "psd", "path": str(psd_path), "sha256": ps.file_sha256(str(psd_path))},
+            {"role": "audio", "path": str(audio_path), "sha256": ps.file_sha256(str(audio_path))},
+        ]
+        if config_path.exists():
+            structure["inputs"].append(
+                {"role": "config", "path": str(config_path), "sha256": ps.file_sha256(str(config_path))}
+            )
+        structure["visualizer_frames"] = total_frames
+        ps.record_ai_change(
+            state,
+            stage="prepare",
+            tool="prepare_sepanj.py",
+            summary=f"{total_frames} frames / {Path(psd_path).name}",
+            sha256=sha,
+        )
+        ps.save_state(state_path, state)
+        md = ps.write_markdown(state_path, state)
+        print(f"[state] {state_path}")
+        print(f"[state] {md}")
+        return state_path
+    except Exception as exc:  # pragma: no cover - durable state must never break a run
+        print(f"[state] WARNING: durable state update failed: {exc}")
+        return None
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Prepare Sepanj Video episode (Editor_47/sepanj/video).")
     parser.add_argument("--dir", required=True, help="Episode directory containing .psd and audio file.")
@@ -570,6 +641,7 @@ def main() -> int:
 
     print(f"Prepared Sepanj Video config ({total_frames} frames) -> {RUNTIME_DIR / 'sepanj_config.json'}", flush=True)
     print(f"Target render output: {config['recommendedOutputPath']}", flush=True)
+    write_prepare_state(episode_dir, psd_path, audio_path, vis_scratch_json, total_frames)
     return 0
 
 

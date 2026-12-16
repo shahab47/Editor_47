@@ -122,6 +122,85 @@ def format_timestamp(seconds: int) -> str:
     return f"{h:02d}:{m:02d}:{s:02d}"
 
 
+# ---------------------------------------------------------------------------
+# Durable project state (`sepanj/video/docs/state/<episode>/state.json`)
+# ---------------------------------------------------------------------------
+
+def _load_project_state_module():
+    """Walk up to 6 parents looking for shared/scripts/project_state.py; import lazily."""
+    cur = SCRIPTS_DIR
+    for _ in range(6):
+        cand = cur / "shared" / "scripts" / "project_state.py"
+        if cand.exists():
+            if str(cand.parent) not in sys.path:
+                sys.path.insert(0, str(cand.parent))
+            try:
+                import project_state as ps
+                return ps
+            except Exception as exc:  # pragma: no cover - defensive only
+                print(f"[state] cannot import project_state.py: {exc}")
+                return None
+        if cur.parent == cur:
+            break
+        cur = cur.parent
+    return None
+
+
+def state_output_is_fresh(ep_dir, final_output) -> bool:
+    """True only when the stored state is fresh AND the rendered MP4 still matches its recorded hash."""
+    ps = _load_project_state_module()
+    if ps is None:
+        return False
+    state_path = ps.state_path(str(VIDEO_ROOT), Path(ep_dir).name)
+    state = ps.load_state(state_path)
+    if not state:
+        return False
+    project_path = (state.get("project") or {}).get("path") or ""
+    if ps.check_state(state_path, project_path).get("status") != "fresh":
+        return False
+    recorded = ((state.get("structure") or {}).get("output") or {}).get("sha256")
+    if not recorded or not Path(final_output).exists():
+        return False
+    return ps.file_sha256(str(final_output)) == recorded
+
+
+def write_render_state(ep_dir, final_output, total_frames, fps, final_frames):
+    """Record the rendered output (path/sha/size/duration) in the durable state."""
+    ps = _load_project_state_module()
+    if ps is None:
+        print("[state] shared/scripts/project_state.py not found; skipping durable state")
+        return None
+    try:
+        state_path = ps.state_path(str(VIDEO_ROOT), Path(ep_dir).name)
+        state = ps.load_state(state_path) or ps.new_state("sepanj-video", Path(ep_dir).name)
+        st = Path(final_output).stat()
+        out_sha = ps.file_sha256(str(final_output))
+        structure = state.setdefault("structure", {})
+        structure["output"] = {
+            "path": str(final_output),
+            "sha256": out_sha,
+            "size": st.st_size,
+            "duration_s": round(final_frames / fps, 3) if fps else None,
+            "frames": final_frames,
+            "target_frames": total_frames,
+        }
+        ps.record_ai_change(
+            state,
+            stage="render",
+            tool="render_sepanj.py",
+            summary=f"{final_frames} frames / {st.st_size / (1024 * 1024):.1f} MB",
+            sha256=(state.get("project") or {}).get("sha256") or "",
+        )
+        ps.save_state(state_path, state)
+        md = ps.write_markdown(state_path, state)
+        print(f"[state] {state_path}")
+        print(f"[state] {md}")
+        return state_path
+    except Exception as exc:  # pragma: no cover - durable state must never break a run
+        print(f"[state] WARNING: durable state update failed: {exc}")
+        return None
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Chunked Remotion renderer for Editor_47/sepanj/video.")
     parser.add_argument("--dir", default=None, help="Episode directory override.")
@@ -133,6 +212,7 @@ def main() -> int:
     parser.add_argument("--concurrency", type=int, default=4, help="Chromium render concurrency.")
     parser.add_argument("--preview-only", action="store_true", help="Only render preview test frame and exit.")
     parser.add_argument("--keep-chunks", action="store_true", help="Keep scratch/chunks after assembly.")
+    parser.add_argument("--force", action="store_true", help="Re-render even if the durable state says the output is fresh.")
     args = parser.parse_args()
 
     if not RUNTIME_CONFIG.exists():
@@ -156,6 +236,10 @@ def main() -> int:
 
     if args.preview_only:
         render_preview_frames(ep_dir, scratch_dir, args.port)
+        return 0
+
+    if not args.force and state_output_is_fresh(ep_dir, final_output):
+        print("STATE: output already fresh; use --force to re-render", flush=True)
         return 0
 
     raw_guard.assert_not_raw_output(str(final_output), input_paths=[str(audio_master)], scratch_dir=str(scratch_dir))
@@ -271,6 +355,8 @@ def main() -> int:
 
     if not args.keep_chunks and chunks_dir.exists():
         raw_guard.safe_rmtree_in_scratch(str(chunks_dir), str(scratch_dir))
+
+    write_render_state(ep_dir, final_output, total_frames, fps, final_frames)
 
     print(f"\nALL DONE in {(time.time() - t0) / 60:.1f} minutes! Output: {final_output}", flush=True)
     return 0

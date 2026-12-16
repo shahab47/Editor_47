@@ -25,3 +25,14 @@ Read and follow the complete single-source documentation in:
    python sepanj/video/scripts/render_sepanj.py --preview-only
    python sepanj/video/scripts/render_sepanj.py
    ```
+
+## Routing & State
+
+| نوع کار | چه چیزی بخوان |
+|---|---|
+| معماری PSD/صدا، لایه‌ها، ویژوالایزر، پریست رندر | [sepanj/video/SKILL.md](../../../sepanj/video/SKILL.md) (فقط همین یک فایل) |
+| آماده‌سازی/رندر و خطاهای تأییدشده | [sepanj/video/references/troubleshooting.md](../../../sepanj/video/references/troubleshooting.md) |
+
+- اگر `sepanj/video/docs/state/<episode>/state.json` موجود و `fresh` است، ورودی‌ها (`.psd`/صدا) را دوباره تحلیل نکن؛ `render_sepanj.py` خودش می‌گوید `STATE: output already fresh; use --force to re-render`.
+- پروتکل حافظه: [shared/docs/project_state_protocol.md](../../../shared/docs/project_state_protocol.md) · خطاهای CLI: [shared/docs/soundcraft_cli_notes.md](../../../shared/docs/soundcraft_cli_notes.md)
+- دو خطای پیاپی در یک دستور ⇒ توقف و گزارش به کاربر.
