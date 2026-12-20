@@ -1,3 +1,25 @@
+diff --git a/crates/engine/src/lib.rs b/crates/engine/src/lib.rs
+index 8da20f8..a8eb19e 100644
+--- a/crates/engine/src/lib.rs
++++ b/crates/engine/src/lib.rs
+@@ -685,6 +685,9 @@ pub struct Session {
+     pub media_stamps: std::collections::HashMap<String, media_watch::Seen>,
+     /// The stamps being taken on a worker thread ([`Session::start_media_scan`]).
+     pub media_scan: Option<media_watch::MediaScan>,
++    /// Media paths opened in external editors (`Edit in SoundCraft/EffectCraft/PhotoCraft...`)
++    /// for 500ms background refresh checks in this session.
++    pub external_watch_paths: std::collections::BTreeSet<String>,
+ }
+ 
+ /// An export advanced a batch at a time on the host's thread ([`Session::pump_jobs`]).
+@@ -825,6 +828,7 @@ impl Session {
+             command_origin: None,
+             media_stamps: Default::default(),
+             media_scan: None,
++            external_watch_paths: Default::default(),
+         }
+     }
+ 
 diff --git a/crates/engine/src/media_pool.rs b/crates/engine/src/media_pool.rs
 index 5a7ce1d..5c725aa 100644
 --- a/crates/engine/src/media_pool.rs
@@ -46,34 +68,31 @@ index 5a7ce1d..5c725aa 100644
      }
  
 diff --git a/crates/engine/src/media_watch.rs b/crates/engine/src/media_watch.rs
-index bfb5ac6..4b4f611 100644
+index bfb5ac6..9df5e6c 100644
 --- a/crates/engine/src/media_watch.rs
 +++ b/crates/engine/src/media_watch.rs
-@@ -49,7 +49,21 @@
- 
- use std::collections::{BTreeMap, BTreeSet, HashMap};
+@@ -51,6 +51,19 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
  use std::sync::atomic::Ordering;
--use std::sync::{Arc, Mutex, PoisonError};
-+use std::sync::{Arc, LazyLock, Mutex, PoisonError};
-+
-+static EXTERNAL_WATCH_PATHS: LazyLock<Mutex<BTreeSet<String>>> = LazyLock::new(|| Mutex::new(BTreeSet::new()));
-+
-+/// Registers `path` (opened in SoundCraft, EffectCraft, or PhotoCraft) for rapid live-reload checks.
-+pub fn watch_external_path(path: &str) {
+ use std::sync::{Arc, Mutex, PoisonError};
+ 
++/// Registers `path` (opened in SoundCraft, EffectCraft, or PhotoCraft) for rapid live-reload checks
++/// within `s`.
++pub fn watch_external_path(s: &mut Session, path: &str) {
 +    if !path.trim().is_empty() {
-+        EXTERNAL_WATCH_PATHS.lock().unwrap_or_else(PoisonError::into_inner).insert(path.to_string());
++        s.external_watch_paths.insert(path.to_string());
 +    }
 +}
 +
-+/// Whether any media asset is actively being edited in an external Craft editor.
-+pub fn has_external_watch() -> bool {
-+    !EXTERNAL_WATCH_PATHS.lock().unwrap_or_else(PoisonError::into_inner).is_empty()
++/// Whether any media asset in `s` is actively being edited in an external Craft editor.
++pub fn has_external_watch(s: &Session) -> bool {
++    !s.external_watch_paths.is_empty()
 +}
- 
++
  use filmcraft_project::{FileRecord, ItemId, ItemKind, MediaRef, Project};
  use serde_json::{Value, json};
+ 
 diff --git a/crates/engine/src/project_tools.rs b/crates/engine/src/project_tools.rs
-index d118b75..9cd9c38 100644
+index d118b75..553493e 100644
 --- a/crates/engine/src/project_tools.rs
 +++ b/crates/engine/src/project_tools.rs
 @@ -167,6 +167,33 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
@@ -278,10 +297,10 @@ index d118b75..9cd9c38 100644
 +    };
 +
 +    for raw in &raw_paths {
-+        crate::media_watch::watch_external_path(raw);
++        crate::media_watch::watch_external_path(s, raw);
 +    }
 +    for path in &paths {
-+        crate::media_watch::watch_external_path(path);
++        crate::media_watch::watch_external_path(s, path);
 +    }
 +    s.media.forget_items(&item_ids);
 +    let ids: Vec<u64> = item_ids.into_iter().map(|i| i.0).collect();
@@ -349,7 +368,7 @@ index 618b04e..4327628 100644
      }
  }
 diff --git a/crates/ui-egui/src/app/frame.rs b/crates/ui-egui/src/app/frame.rs
-index b50fdf5..9b47dc0 100644
+index b50fdf5..5e94b03 100644
 --- a/crates/ui-egui/src/app/frame.rs
 +++ b/crates/ui-egui/src/app/frame.rs
 @@ -22,15 +22,28 @@ impl FilmcraftApp {
@@ -372,7 +391,7 @@ index b50fdf5..9b47dc0 100644
                  Err(e) => self.status(e.to_string()),
              }
          }
-+        let has_ext = filmcraft_engine::media_watch::has_external_watch();
++        let has_ext = filmcraft_engine::media_watch::has_external_watch(&self.session);
          let media = &self.session.prefs.media;
 -        let (on, every) = (media.refresh_growing_files, f64::from(media.growing_refresh_seconds.max(1)));
 +        let on = media.refresh_growing_files || has_ext;

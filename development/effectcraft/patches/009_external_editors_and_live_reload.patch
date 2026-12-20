@@ -26,7 +26,7 @@ index 0c398f6..85d1783 100644
  pub use effect::{CryptoCoverage, CryptoProbeJob, PLUGINS_DIR};
  pub(crate) use effect::{CryptoProbeSlot, crypto_coverage, crypto_probe_job, crypto_probe_ready, keep_crypto_probe, kept_crypto_probe, moves};
 diff --git a/crates/engine/src/cmd/edit.rs b/crates/engine/src/cmd/edit.rs
-index fd577d6..4c31110 100644
+index fd577d6..1f60f42 100644
 --- a/crates/engine/src/cmd/edit.rs
 +++ b/crates/engine/src/cmd/edit.rs
 @@ -2,7 +2,7 @@
@@ -182,8 +182,8 @@ index fd577d6..4c31110 100644
 +    };
 +
 +    // Release any open reader locks on this asset and enable fast live-reload polling while the external app is open.
-+    crate::footage::footage_reload::watch_external_path(&stored);
-+    crate::footage::footage_reload::watch_external_path(&path);
++    crate::footage::footage_reload::watch_external_path(s, &stored);
++    crate::footage::footage_reload::watch_external_path(s, &path);
 +    let paths = std::collections::BTreeSet::from([stored, path.clone()]);
 +    crate::footage::footage_reload::forget_media(s, &paths);
 +    s.events.push(crate::Event::OpenInApp { app: exe.clone(), path: path.clone() });
@@ -307,66 +307,118 @@ index e1f5e05..218167b 100644
      /// sessions ignore these.
      Frontend {
 diff --git a/crates/engine/src/footage/footage_reload.rs b/crates/engine/src/footage/footage_reload.rs
-index 8721f50..7444c8c 100644
+index 8721f50..d05dbb3 100644
 --- a/crates/engine/src/footage/footage_reload.rs
 +++ b/crates/engine/src/footage/footage_reload.rs
-@@ -22,9 +22,22 @@ use std::collections::BTreeSet;
- 
- use super::availability::{self, Source};
- use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender};
--use std::sync::{Arc, Mutex, PoisonError};
-+use std::sync::{Arc, LazyLock, Mutex, PoisonError};
+@@ -25,6 +25,21 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender};
+ use std::sync::{Arc, Mutex, PoisonError};
  use std::time::Duration;
  
-+static EXTERNAL_WATCH_PATHS: LazyLock<Mutex<BTreeSet<String>>> = LazyLock::new(|| Mutex::new(BTreeSet::new()));
-+
-+/// Registers `path` (opened in SoundCraft, EffectCraft, or PhotoCraft) for rapid 450ms background reload checks.
-+pub fn watch_external_path(path: &str) {
++/// Registers `path` (opened in SoundCraft, EffectCraft, or PhotoCraft) for rapid 450ms background
++/// reload checks within `s`.
++pub fn watch_external_path(s: &mut Session, path: &str) {
 +    if !path.trim().is_empty() {
-+        EXTERNAL_WATCH_PATHS.lock().unwrap_or_else(PoisonError::into_inner).insert(path.to_string());
++        s.external_watch_paths.insert(path.to_string());
 +    }
 +}
 +
-+fn has_external_watch() -> bool {
-+    !EXTERNAL_WATCH_PATHS.lock().unwrap_or_else(PoisonError::into_inner).is_empty()
++fn external_paths(s: &Session) -> BTreeSet<String> {
++    if s.external_watch_paths.is_empty() {
++        return BTreeSet::new();
++    }
++    reload_paths(s).into_iter().filter(|p| s.external_watch_paths.contains(p)).collect()
 +}
 +
  use effectcraft_project::{Footage, FootageKind, ItemId, ItemKind, SourceLayer};
  use serde_json::{Value, json};
  
-@@ -59,7 +72,16 @@ fn reload_paths(s: &Session) -> BTreeSet<String> {
+@@ -59,7 +74,9 @@ fn reload_paths(s: &Session) -> BTreeSet<String> {
  
  /// Automatic reload obeys Off; explicit Reload Changed still uses eligible non-sequence files.
  fn automatic_paths(s: &Session) -> BTreeSet<String> {
 -    if s.prefs.import.auto_reload_footage == "off" { BTreeSet::new() } else { reload_paths(s) }
 +    let mut paths = if s.prefs.import.auto_reload_footage == "off" { BTreeSet::new() } else { reload_paths(s) };
-+    let ext = EXTERNAL_WATCH_PATHS.lock().unwrap_or_else(PoisonError::into_inner);
-+    if !ext.is_empty() {
-+        for p in reload_paths(s) {
-+            if ext.contains(&p) {
-+                paths.insert(p);
-+            }
-+        }
-+    }
++    paths.extend(external_paths(s));
 +    paths
  }
  
  /// Embedded data is excluded from availability warnings, but its external file can still be
-@@ -155,7 +177,7 @@ impl Scan {
-         }
+@@ -75,6 +92,7 @@ fn data_paths(project: &effectcraft_project::Project) -> impl Iterator<Item = (I
+ #[derive(Clone, Default)]
+ pub struct Watched {
+     reload: BTreeSet<String>,
++    external: BTreeSet<String>,
+     sources: Arc<Vec<Source>>,
+     project: Option<Arc<effectcraft_project::Project>>,
+     reload_mode: String,
+@@ -88,6 +106,7 @@ impl PartialEq for Watched {
+         self.stored_paths == other.stored_paths
+             && self.reload_mode == other.reload_mode
+             && self.reload == other.reload
++            && self.external == other.external
+             && (Arc::ptr_eq(&self.sources, &other.sources) || self.sources == other.sources)
+     }
+ }
+@@ -97,6 +116,7 @@ impl PartialEq for Watched {
+ pub fn watched(s: &Session) -> Watched {
+     Watched {
+         reload: automatic_paths(s),
++        external: external_paths(s),
+         sources: Arc::new(if s.check_footage_on_open { availability::sources(s) } else { Vec::new() }),
+         project: Some(s.project.clone()),
+         reload_mode: s.prefs.import.auto_reload_footage.clone(),
+@@ -156,7 +176,22 @@ impl Scan {
          // Availability-only scans must preserve the baseline used by the manual command.
          // A scan captured before automatic reload was disabled must not reload stale paths.
--        if self.policy == ReloadPolicy::Automatic && (self.watched.reload_mode == "off" || s.prefs.import.auto_reload_footage == "off") {
-+        if self.policy == ReloadPolicy::Automatic && (self.watched.reload_mode == "off" || s.prefs.import.auto_reload_footage == "off") && !has_external_watch() {
-             return Ok(json!({"files": 0, "reloaded": 0}));
+         if self.policy == ReloadPolicy::Automatic && (self.watched.reload_mode == "off" || s.prefs.import.auto_reload_footage == "off") {
+-            return Ok(json!({"files": 0, "reloaded": 0}));
++            let ext = external_paths(s);
++            if ext.is_empty() {
++                return Ok(json!({"files": 0, "reloaded": 0}));
++            }
++            let preserved: Vec<(String, Stamp)> = s
++                .footage_stamps
++                .iter()
++                .filter(|(p, _)| !ext.contains(*p))
++                .map(|(p, st)| (p.clone(), *st))
++                .collect();
++            let stamps = self.observation.stamps.into_iter().filter(|(p, _)| ext.contains(p)).collect();
++            let out = apply_stamps(s, stamps);
++            for (p, st) in preserved {
++                s.footage_stamps.entry(p).or_insert(st);
++            }
++            return out;
          }
          let current = match self.policy {
-@@ -522,7 +544,14 @@ fn watch(
+             ReloadPolicy::Automatic => automatic_paths(s),
+@@ -400,6 +435,7 @@ pub(crate) fn command(s: &mut Session, _: &Value) -> crate::Result<Value> {
+     let services = s.services.clone();
+     let watched = Watched {
+         reload: reload_paths(s),
++        external: BTreeSet::new(),
+         sources: Arc::new(availability::sources(s)),
+         project: Some(s.project.clone()),
+         reload_mode: s.prefs.import.auto_reload_footage.clone(),
+@@ -462,7 +498,12 @@ impl Watcher {
+     pub fn update(&mut self, s: &Session) {
+         let same_sources = availability::sources_match(s, &self.paths.sources);
+         let same_data = self.paths.project.as_ref().is_some_and(|before| data_paths(before).eq(data_paths(&s.project)));
+-        if same_sources && same_data && self.paths.stored_paths == s.stored_paths && self.paths.reload_mode == s.prefs.import.auto_reload_footage {
++        if same_sources
++            && same_data
++            && self.paths.stored_paths == s.stored_paths
++            && self.paths.reload_mode == s.prefs.import.auto_reload_footage
++            && self.paths.external == external_paths(s)
++        {
+             let project = Some(s.project.clone());
+             self.paths.project = project.clone();
+             self.pending.lock().unwrap_or_else(PoisonError::into_inner).paths.project = project;
+@@ -522,7 +563,14 @@ fn watch(
          let msg = if paths.is_empty() {
              rx.recv().map_err(|_| RecvTimeoutError::Disconnected)
          } else {
 -            rx.recv_timeout(if focused { focused_every } else { unfocused_every })
-+            let interval = if has_external_watch() {
++            let interval = if !paths.external.is_empty() {
 +                Duration::from_millis(450).min(focused_every)
 +            } else if focused {
 +                focused_every
@@ -377,6 +429,28 @@ index 8721f50..7444c8c 100644
          };
          if matches!(msg, Err(RecvTimeoutError::Disconnected)) {
              return;
+diff --git a/crates/engine/src/lib.rs b/crates/engine/src/lib.rs
+index 7ff6907..aac8f43 100644
+--- a/crates/engine/src/lib.rs
++++ b/crates/engine/src/lib.rs
+@@ -285,6 +285,9 @@ pub struct Session {
+     /// Each footage file's size and modification time when last seen (Settings ▸ Import ▸
+     /// Reload Footage Changed on Disk, [`footage_reload`]).
+     pub footage_stamps: std::collections::HashMap<String, footage_reload::Stamp>,
++    /// Footage paths opened in external editors (`Edit in SoundCraft/EffectCraft/PhotoCraft...`)
++    /// for 450ms background reload checks in this session.
++    pub external_watch_paths: std::collections::BTreeSet<String>,
+     /// Footage reloaded so far ([`Session::forget_decoded`]): part of the Project panel's
+     /// thumbnail keys ([`Session::thumbnail_key`]), which otherwise look at no file.
+     pub footage_reloads: std::sync::atomic::AtomicU64,
+@@ -451,6 +454,7 @@ impl Default for Session {
+             check_footage_on_open: false,
+             stored_paths: Default::default(),
+             footage_stamps: Default::default(),
++            external_watch_paths: Default::default(),
+             footage_reloads: Default::default(),
+             aux_footage: None,
+             aux_needs: None,
 diff --git a/crates/engine/src/menus.rs b/crates/engine/src/menus.rs
 index 10627a8..9c0c7d7 100644
 --- a/crates/engine/src/menus.rs

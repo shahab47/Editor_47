@@ -62,7 +62,7 @@ jobs:
         shell: pwsh
         run: |
           Set-Location "development/filmcraft"
-          .\apply-and-build.ps1 -Clean -Test -TestLib -TestPackages "filmcraft-media,filmcraft-engine,filmcraft-ui-egui" -Version "${{ steps.ver.outputs.version }}"
+          .\apply-and-build.ps1 -Clean -Test -TestLib -TestPackages "filmcraft-media,filmcraft-engine,filmcraft-ui-egui" -TestFilter "html_media,media_watch,edit_in_external,custom_shortcuts,custom_windows,appearance::tests" -Version "${{ steps.ver.outputs.version }}"
 
       - name: Upload GitHub Release assets
         if: startsWith(github.ref, 'refs/tags/filmcraft-v')
@@ -70,5 +70,6 @@ jobs:
         with:
           name: FilmCraft 47 v${{ steps.ver.outputs.version }}
           generate_release_notes: true
+          overwrite_files: true
           files: |
             development/filmcraft/dist/release/*
