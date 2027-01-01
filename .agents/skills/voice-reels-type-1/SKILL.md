@@ -32,6 +32,7 @@ Read and follow the complete standalone module documentation:
 |---|---|
 | معماری رندر، پلیر اینستاگرام، زوم و افکت نور | [`reels/voice_type_1/SKILL.md`](../../../reels/voice_type_1/SKILL.md) (فقط همین یک فایل) |
 | آماده‌سازی کلیپ، حفاظت فایل خام، خطای ابزار | [`reels/voice_type_1/README.md`](../../../reels/voice_type_1/README.md) + [`reels/voice_type_1/docs/WORKFLOW_ARCHITECTURE.md`](../../../reels/voice_type_1/docs/WORKFLOW_ARCHITECTURE.md) فقط در صورت نیاز |
+| دروازهٔ یک‌بارهٔ کالرگریدینگ (پیش از رندر نهایی) | [`shared/docs/color_grading_policy.md`](../../../shared/docs/color_grading_policy.md) · `color_grading_gate.py status` ← در صورت تأیید کاربر [`packages/color-grading/SKILL.md`](../../../packages/color-grading/SKILL.md) (مسیر سبک display-referred) |
 
 - اگر `docs/state/<clip>/state.json` موجود و `fresh` است، ورودی‌ها (پوستر/صدا) را دوباره تحلیل نکن (این ماژول فعلاً state نمی‌نویسد؛ قاعده برای آینده است).
 - پروتکل حافظه: [`shared/docs/project_state_protocol.md`](../../../shared/docs/project_state_protocol.md) · خطاهای تأییدشدهٔ CLI: [`shared/docs/soundcraft_cli_notes.md`](../../../shared/docs/soundcraft_cli_notes.md)

@@ -1,6 +1,6 @@
 # Bistoori Plus (`Editor_47 / bistoori plus`)
 
-پادکست صوتی **بیستوری پلاس**: هر قسمت شامل چند مهمان سولو است و ترتیب ثابت دارد (تیتراژ ← سلام ← موزیک خالی بیستوری ← مقدمه ← موزیک شروع ← مهمان/آهنگ … ← اوترو). قوانین کامل: [SKILL.md](SKILL.md).
+پادکست صوتی **بیستوری پلاس**: هر قسمت شامل چند مهمان سولو است و ترتیب ثابت دارد (تیتراژ چندپرده‌ای با هارمونی روایی ← سلام ← موزیک خالی بیستوری با شروع فوری ← مقدمه ← موزیک شروع الزامی ← مهمان/آهنگ با چیدمان یکی‌درمیان خانم/آقا … ← اوترو). قوانین کامل (شامل ایمنی ادیت هم‌زمان کاربر): [SKILL.md](SKILL.md).
 
 | مسیر | نقش | گیت |
 |---|---|---|
@@ -17,6 +17,8 @@
 python "bistoori plus/scripts/env_config.py"
 python "bistoori plus/scripts/build_plan.py" --episode "bistoori plus/Podcast/<Episode>" --init
 python "bistoori plus/scripts/build_plan.py" --episode "bistoori plus/Podcast/<Episode>"
+python "bistoori plus/scripts/assemble_episode.py" --episode "bistoori plus/Podcast/<Episode>" --plan "bistoori plus/Podcast/<Episode>/scratch/edit_plan.json"
+python shared/scripts/speech_mono_audit.py --scraft "bistoori plus/Podcast/<Episode>/<Episode>.scraft"
 ```
 پیش‌نیاز: SoundCraft v0.21+، FFmpeg، Python 3.9+ (مثل [سپنج](../sepanj/podcast/README.md)).
 

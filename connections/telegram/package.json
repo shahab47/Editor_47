@@ -1,0 +1,44 @@
+{
+  "name": "@editor47/telegram",
+  "version": "1.46.0",
+  "description": "اتصال تلگرام (حساب کاربری) با Telethon: راه‌اندازی امن api_id/api_hash، ورود با کد/رمز دومرحله‌ای، وضعیت، فهرست گفتگوها و ارسال پیام",
+  "kind": "connection",
+  "license": "MIT",
+  "private": true,
+  "connection": {
+    "platform": "telegram",
+    "mode": "user_account",
+    "upstreamUrl": "https://codeberg.org/Lonami/Telethon"
+  },
+  "whenToUse": [
+    "اتصال تلگرام",
+    "تلگرام",
+    "Telegram connection",
+    "ورود به حساب تلگرام",
+    "ارسال پیام تلگرام",
+    "خواندن گفتگوهای تلگرام",
+    "telegram login user account",
+    "telegram send message",
+    "telethon"
+  ],
+  "tasks": [
+    "messaging.telegram.setup",
+    "messaging.telegram.login",
+    "messaging.telegram.status",
+    "messaging.telegram.list-dialogs",
+    "messaging.telegram.send"
+  ],
+  "entrypoint": "run.py",
+  "doc": "README.md",
+  "upstreamId": "telethon",
+  "runtime": {
+    "type": "python-pip",
+    "packages": [
+      "Telethon==1.46.0"
+    ],
+    "target": "runtime_local",
+    "verify_args": [
+      "--version"
+    ]
+  }
+}

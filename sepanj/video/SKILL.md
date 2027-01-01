@@ -25,6 +25,7 @@ description: >-
 | `raw_guard.py` | **حفاظت ۴-دروازه‌ای فایل خام:** ثبت شناسنامهٔ `SHA-256` برای `.psd` و صدا + قفل Read-Only فایل صوتی + مسدودسازی بازنویسی/حذف بیرون از `scratch/` (`7/7 selftest`) |
 | `prepare_sepanj.py` | اجرای `raw_guard`، استخراج هوشمند لایه‌های PSD بر اساس هندسه و ناحیه (مستقل از شماره لایه!)، استخراج طیف FFT بیست‌بانده کل صدا، تولید `sepanj_config.json` و آماده‌سازی `studio/` |
 | `render_sepanj.py` | رندر فریم تست (`--preview-only`) یا رندر چانکی ۲۵,۰۰۰ فریمی با `--video-bitrate=1M`، تایید فریم هر چانک با `ffprobe`، ادغام بدون افت با صدای مستر (`aac 128k`)، استخراج فریم‌های کنترل کیفیت و پاکسازی ایمن فقط داخل `scratch/` |
+| `make_cover.py` | ساخت کاور یوتیوب از کامپوزیت همان فایل `.psd` اپیزود (`1280×720`، JPEG زیر ۲MB) در `scratch/` و ثبت فیلد `thumbnail` در `*.upload.json` |
 
 ---
 
@@ -78,6 +79,13 @@ description: >-
 - فایل `$EP_DIR\frame_test_150.png` را با `read_file` بررسی کن: چیدمان استودیو و افراد ثابت، چرخش خط‌چین زیر لوگوی قرمز، تایمر بالا-چپ بدون هم‌پوشانی با بنر اول، اکولایزر روی میز و هر ۴ بنر متنی بدون بریدگی.
 - اگر کاربر «اول یک تست نشان بده» را خواسته، همینجا فریم تست را برای تایید کاربر نشان بده و منتظر تایید بمان.
 
+### فاز ۲.۵ — دروازهٔ یک‌بارهٔ کالرگریدینگ (`Opt-In Gate` — پیش از رندر نهایی)
+پیش از رندر نهایی (هم در قالب PSD/Remotion و هم در اپیزودهای تک‌دوربینهٔ DaVinci Resolve مانند سپنج ۷ و ۸)، مطابق [`shared/docs/color_grading_policy.md`](../../shared/docs/color_grading_policy.md) وضعیت دروازه را چک کن:
+```powershell
+& $PY "shared/scripts/color_grading_gate.py" status --episode-dir "$EP_DIR" --durable-state-dir "sepanj/video/docs/state/<episode>"
+```
+- اگر `PENDING` بود، **فقط یک‌بار** از کاربر بپرس آیا کالرگریدینگ انجام شود یا نه (در نسخهٔ گرافیکی PSD/Remotion کوتاه یادآوری کن که طرح PSD معمولاً از پیش رنگ‌بندی‌شده است؛ در نسخهٔ تک‌دوربینهٔ Resolve در صورت تأیید، `plan` خودکار مراحل چنددوربینه، motion tracking و AE را رد می‌کند تا کار تکراری انجام نشود) و تصمیم را با `color_grading_gate.py decide` ثبت کن. در صورت `ACCEPTED` طبق [`packages/color-grading/SKILL.md`](../../packages/color-grading/SKILL.md) پیش برو و در صورت `DECLINED` بدون هیچ سربار وارد فاز ۳ شو.
+
 ### فاز ۳: رندر چانکی کامل و مونتاژ نهایی
 ```powershell
 & $PY "$SC\render_sepanj.py"
@@ -86,8 +94,16 @@ description: >-
 
 ### فاز ۴: راستی‌آزمایی نهایی و ثبت لاگ تجربه در گیت
 1. با `ffprobe` مشخصات فایل نهایی (`podcast_ep<N>_full_1080p_1mbps.mp4`) را تایید کن.
-2. فریم‌های استخراج‌شده (`verify_5s_banner.jpg`، `verify_5m15s_banner.jpg`، `verify_mid.jpg`، `verify_near_end.jpg`) را با `read_file` بررسی بصری کن.
+2. فریم‌های استخراج‌شده در تصویر واحد **`verify_contact_sheet.jpg`** (شبکه ۲×۲ ساخته‌شده توسط `contact_sheet.py`) را با یک فراخوانی `read_file` بررسی بصری کن (صرفه‌جویی ۷۵٪ در توکن تصویری؛ فریم‌های تکی `verify_*.jpg` فقط در صورت نیاز به زوم بیشتر خوانده شوند).
 3. لاگ اجرایی و هر تجربهٔ جدید را در `sepanj/video/docs/logs/ep<N>_log.md` ثبت کن.
+
+### فاز ۵ (در صورت درخواست آپلود یوتیوب): کاور از PSD + آپلود خصوصی
+1. **کاور همیشه از خود فایل `.psd` اپیزود:** با `make_cover.py` کامپوزیت فتوشاپ را به JPEG استاندارد یوتیوب (`1280×720`، `< 2MB`) تبدیل کن و همان را در فیلد `thumbnail` فایل متادیتا بگذار:
+   ```powershell
+   & $PY "$SC\make_cover.py" --dir "$EP_DIR" --meta "$EP_DIR\scratch\podcast_ep<N>_full_1080p_1mbps.upload.json"
+   ```
+2. **متادیتای ثابت سپنج را دست نزن:** `title`، `description`، `tags` (همان اطلاعات کپشن تأییدشدهٔ اپیزود)، `categoryId: "22"`، `language: "fa"`، `madeForKids: false`، `containsSyntheticMedia: false` و `privacyStatus: "private"` (بدون `publishAt`)؛ فقط `thumbnail` از PSD ست می‌شود.
+3. آپلود واقعی را با `python shared/scripts/pkg.py run youtube upload ... --meta ... --meta-out ... -- -notify=false` انجام بده (کانال از مسیر پروژه در `shared/channels/registry.json` تشخیص داده می‌شود) و نتیجه/شناسه/تأیید `channelId` را در `ep<N>_log.md` ثبت کن.
 
 ---
 

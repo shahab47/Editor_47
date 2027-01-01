@@ -32,10 +32,15 @@ import tempfile
 from datetime import datetime
 
 RAW_MEDIA_EXTS = {
+    ".psd", ".psb",
     ".wav", ".mp3", ".m4a", ".aac", ".flac", ".ogg", ".wma", ".aif", ".aiff", ".opus",
     ".mp4", ".mov", ".mkv", ".avi", ".mxf", ".mts", ".webm",
 }
-SKIP_DIRS = {"scratch", "backups", "audio files", "tx_chunks_16k", "filler_review_v2", "norm_assets", "lossless_fallback", "__pycache__"}
+AUDIO_VIDEO_LOCK_EXTS = {
+    ".wav", ".mp3", ".m4a", ".aac", ".flac", ".ogg", ".wma", ".aif", ".aiff", ".opus",
+    ".mp4", ".mov", ".mkv", ".avi", ".mxf", ".mts", ".webm",
+}
+SKIP_DIRS = {"scratch", "chunks", "extracted_assets", "backups", "audio files", "tx_chunks_16k", "filler_review_v2", "norm_assets", "lossless_fallback", "__pycache__"}
 SACRED_DIR_NAMES = {"assets", "ahang", "mihman", "raw", "originals"}
 
 
@@ -105,15 +110,15 @@ def manifest_path_for(scratch_dir):
     return os.path.join(scratch_dir, "_raw_manifest.json")
 
 
-def lock_and_record(episode_dir, scratch_dir, extra_files=None):
+def lock_and_record(episode_dir, scratch_dir, extra_files=None, lock_psd=False, refresh_raw=False):
     """
-    Gate 1 + Manifest: Lock every raw file Read-Only at OS level and record/merge immutable manifest.
-    Never overwrites existing raw file entries with modified data — raises RuntimeError if tampered!
+    Gate 1 + Manifest: Lock raw audio/video files Read-Only at OS level (optional `--lock-psd` for PSDs)
+    and record/merge immutable manifest. Pass `refresh_raw=True` ONLY when user intentionally replaced a raw file.
     """
     os.makedirs(scratch_dir, exist_ok=True)
     mpath = manifest_path_for(scratch_dir)
     existing = {}
-    if os.path.exists(mpath):
+    if os.path.exists(mpath) and not refresh_raw:
         with open(mpath, "r", encoding="utf-8") as f:
             old = json.load(f)
             existing = {norm_canon(e["path"]): e for e in old.get("files", [])}
@@ -123,24 +128,30 @@ def lock_and_record(episode_dir, scratch_dir, extra_files=None):
     newly_locked = 0
     for p in raw_files:
         cp = norm_canon(p)
+        ext = os.path.splitext(p)[1].lower()
         size, sha = fast_fingerprint(p)
+        should_os_lock = (ext in AUDIO_VIDEO_LOCK_EXTS) or (lock_psd and ext in {".psd", ".psb"})
         if cp in entries:
             if entries[cp]["size"] != size or entries[cp]["sha256_fast"] != sha:
-                raise RuntimeError(f"RAW_GUARD TAMPER ALERT: raw file changed since lock: {p}")
+                raise RuntimeError(
+                    f"RAW_GUARD TAMPER ALERT: raw file changed since lock: {p} "
+                    f"(if intentionally updated, pass --refresh-raw)"
+                )
         else:
             entries[cp] = {
                 "path": p,
                 "canon": cp,
                 "size": size,
                 "sha256_fast": sha,
+                "os_locked": should_os_lock,
                 "locked_at": datetime.now().isoformat(timespec="seconds"),
             }
             newly_locked += 1
-        if not is_readonly(p):
+        if should_os_lock and not is_readonly(p):
             set_readonly(p)
 
     payload = {
-        "schema": "raw_guard_v1",
+        "schema": "raw_guard_v2",
         "episode_dir": os.path.realpath(episode_dir),
         "scratch_dir": os.path.realpath(scratch_dir),
         "file_count": len(entries),
@@ -179,7 +190,7 @@ def verify_raw_manifest(scratch_dir=None, manifest_path=None):
             errors.append(f"SIZE CHANGED on {p}: expected {entry['size']}, got {size}")
         elif sha != entry["sha256_fast"]:
             errors.append(f"CHECKSUM MISMATCH on {p}")
-        if not is_readonly(p):
+        if entry.get("os_locked", True) and not is_readonly(p):
             set_readonly(p)
             errors.append(f"READ-ONLY BIT WAS STRIPPED (re-locked now): {p}")
     return {"ok": len(errors) == 0, "checked": len(files), "errors": errors}
@@ -221,6 +232,21 @@ def safe_remove(target_path, allowed_scratch_root):
         raise PermissionError(f"RAW_GUARD BLOCKED DELETE of OS Read-Only file: {target_path}")
     if os.path.exists(target_path):
         os.remove(target_path)
+
+
+def safe_rmtree_in_scratch(target_dir, allowed_scratch_root):
+    """Recursively remove a subdirectory strictly inside `allowed_scratch_root` using `safe_remove`."""
+    if not allowed_scratch_root or not is_strictly_inside(target_dir, allowed_scratch_root):
+        raise PermissionError(f"RAW_GUARD BLOCKED RMTREE outside scratch root: {target_dir}")
+    if os.path.isdir(target_dir):
+        for root, dirs, files in os.walk(target_dir, topdown=False):
+            for fn in files:
+                safe_remove(os.path.join(root, fn), allowed_scratch_root)
+            for dn in dirs:
+                dpath = os.path.join(root, dn)
+                if is_strictly_inside(dpath, allowed_scratch_root):
+                    os.rmdir(dpath)
+        os.rmdir(target_dir)
 
 
 def run_adversarial_selftest():
@@ -290,13 +316,15 @@ def main():
     p_lk = sub.add_parser("lock")
     p_lk.add_argument("episode_dir")
     p_lk.add_argument("scratch_dir")
+    p_lk.add_argument("--lock-psd", action="store_true")
+    p_lk.add_argument("--refresh-raw", action="store_true")
     p_vr = sub.add_parser("verify")
     p_vr.add_argument("scratch_dir")
     sub.add_parser("selftest")
     args = ap.parse_args()
 
     if args.cmd == "lock":
-        out = lock_and_record(args.episode_dir, args.scratch_dir)
+        out = lock_and_record(args.episode_dir, args.scratch_dir, lock_psd=args.lock_psd, refresh_raw=args.refresh_raw)
         print(f"RAW_GUARD LOCK OK: protected={out['total_protected']} (new={out['newly_locked']}) -> {out['manifest']}")
     elif args.cmd == "verify":
         out = verify_raw_manifest(args.scratch_dir)

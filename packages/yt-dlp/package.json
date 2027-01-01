@@ -1,0 +1,36 @@
+{
+  "name": "@editor47/yt-dlp",
+  "version": "2026.12.12",
+  "description": "دانلود ویدیو/صدا از هزاران سایت و استخراج صدا با yt-dlp (نصب محلی در runtime_local)",
+  "kind": "tool",
+  "license": "Unlicense",
+  "private": true,
+  "whenToUse": [
+    "دانلود ویدیو از URL یا سایت",
+    "دانلود صدا از سایت یا لینک",
+    "استخراج صدا از ویدیوی آنلاین",
+    "گرفتن ویدیو یا صدای این لینک",
+    "download video from a site or URL",
+    "download audio from URL",
+    "extract audio from online video",
+    "fetch media from link"
+  ],
+  "tasks": [
+    "media.download.video",
+    "media.download.audio",
+    "media.extract.audio"
+  ],
+  "entrypoint": "run.py",
+  "doc": "README.md",
+  "upstreamId": "yt-dlp",
+  "runtime": {
+    "type": "python-pip",
+    "packages": [
+      "yt-dlp==2026.12.12"
+    ],
+    "target": "runtime_local",
+    "verify_args": [
+      "--version"
+    ]
+  }
+}

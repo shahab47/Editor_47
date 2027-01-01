@@ -20,7 +20,45 @@ Editor_47/
 ├── shared/                            # [فعال] بخش عمومی مشترک همه پروژه‌ها (جلوگیری از واگرایی تمپلیت‌ها)
 │   ├── README.md                      # [Git ✅] مرز میان ابزارهای عمومی shared/ و assets/ اختصاصی هر تمپلیت
 │   ├── assets/                        # [Git ✅] دارایی‌های عمومی قابل استفاده در چند پروژه (< 15 MB)
-│   └── scripts/                       # [Git ✅] ابزارهای مشترک: env_config.py، raw_guard.py، srt_validator.py
+│   ├── channels/                      # [Git ✅] رجیستری عمومی کانال‌ها/نگاشت پروژه ← کانال (`registry.json`، بدون راز)
+│   └── scripts/                       # [Git ✅] ابزارهای مشترک: env_config.py، raw_guard.py، srt_validator.py، asr_transcribe.py، color_grading_gate.py، upstream_check.py، pkg.py، channels.py
+│
+├── connections/                       # [فعال] اتصالات سرویس‌های بیرونی (جدا از packages/؛ kind=connection)
+│   ├── README.md                      # [Git ✅] قانون بخش اتصالات، رازها و سیاست نسخه/رصد
+│   ├── youtube/                       # [فعال] اتصال یوتیوب (youtubeuploader 1.26.0، چندکاناله، private_only)
+│   │   ├── package.json               # [Git ✅] manifest (kind=connection، runtime=github-release-binary با SHA-256)
+│   │   ├── README.md                  # [Git ✅] راه‌اندازی OAuth، کانال‌ها، متادیتای JSON و قوانین آپلود
+│   │   ├── run.py                     # [Git ✅] wrapper آپلود چندکاناله/متادیتا + حالت خام + `--selftest`
+│   │   └── runtime_local/             # [Git ❌ ایگنور] فقط باینری رسمی (راز/توکن کانال در channels_local/youtube/<channel-id>/)
+│   └── telegram/                      # [فعال] اتصال تلگرام با حساب کاربری (Telethon 1.46.0، منبع Codeberg/PyPI)
+│       ├── package.json               # [Git ✅] manifest (kind=connection، runtime=python-pip پین‌شده)
+│       ├── README.md                  # [Git ✅] setup/login/status/dialogs/send و قوانین امنیتی رازها
+│       ├── run.py                     # [Git ✅] CLI امن تلگرام + `--selftest` آفلاین
+│       └── runtime_local/             # [Git ❌ ایگنور] بستهٔ Telethon نصب‌شده با pkg.py install telegram
+│
+├── channels_local/                    # [Git ❌ ایگنور با **/*_local/] رازها/توکن OAuth هر کانال: channels_local/<platform>/<channel-id>/
+├── connections_local/                 # [Git ❌ ایگنور با **/*_local/] راز/نشست اتصال‌ها: connections_local/telegram/<profile>/
+│
+├── packages/                          # [فعال] پکیج‌های عمومی (ابزار/کتابخانه/اسکیل) با manifest و whenToUse
+│   ├── README.md                      # [Git ✅] قانون پکیج، فیلدهای package.json و مرز عمومی/خصوصی
+│   ├── color-grading/                 # [فعال] اسکیل ماژولار کالرگریدینگ هوشمند (دروازهٔ Opt-In + Resolve/Premiere/AE + QC مستقل)
+│   │   ├── package.json               # [Git ✅] manifest (kind=skill، @editor47/color-grading، entrypoint=SKILL.md)
+│   │   ├── README.md / SKILL.md       # [Git ✅] راهنما و ارکستراتور مرکزی + بارگذاری تنبل مراجع
+│   │   ├── shared/                    # [Git ✅] ROADMAP، DECISION_POLICY، TEST_MATRIX، PROJECT_STATE_SCHEMA v1.1.0
+│   │   └── references/                # [Git ✅] ۱۰ مرجع ماژولار (intake، scene، color-science، matching، motion، resolve، premiere، ae، qc، delivery)
+│   ├── tinyasr/                       # [فعال] پکیج ASR آفلاین تلگرام (INT4، فارسی fa/en-fa — اولویت ۱ سراسری ASR)
+│   │   ├── package.json               # [Git ✅] manifest (kind=tool، GPL-3.0-or-later، runtime=package-installer)
+│   │   ├── README.md                  # [Git ✅] نصب، دستورهای transcribe/detect-lang/models و مجوز
+│   │   ├── native_cli/main.rs         # [Git ✅] CLI نیتیو Rust بدون وابستگی بیرونی
+│   │   ├── install.py / run.py        # [Git ✅] نصاب محلی و wrapper استریمی FFmpeg + JSON/SRT فارسی
+│   │   └── runtime_local/             # [Git ❌ ایگنور] باینری کامپایل‌شده و مدل‌های `.tzf`/`.onnx`/`.tpar`/`.bin`
+│   └── yt-dlp/                        # [فعال] پکیج دانلود ویدیو/صدا از سایت‌ها
+│       ├── package.json               # [Git ✅] manifest (kind=tool، whenToUse، runtime=python-pip)
+│       ├── README.md                  # [Git ✅] نصب/اجرا و قانون محل ذخیرهٔ خروجی
+│       ├── run.py                     # [Git ✅] اجراکنندهٔ نسخهٔ نصب‌شده
+│       └── runtime_local/             # [Git ❌ ایگنور] نصب محلی pip (`pkg.py install yt-dlp`)
+│
+├── docs/upstream-libraries/           # [Git ✅] قانون ثبت/رصد ریپازیتوری‌های بالا‌دستی + بازبینی هر کتابخانه + baseline (`upstreams.json`)
 │
 ├── atiye/                             # مجموعهٔ پروژه‌های آتیه آنلاین (Atiye Online)
 │   ├── README.md                      # [Git ✅] معرفی زیربخش‌های آتیه آنلاین
@@ -76,6 +114,9 @@ Editor_47/
 ### قوانین دائمی ساختار، نام‌گذاری و بخش عمومی (`shared/`)
 - **قانون اجباری نام‌گذاری (`lowercase`):** نام تمام پوشه‌های پروژه و مدیوم (`<project>/<medium>/`) در این مخزن باید همیشه با **حروف کوچک انگلیسی و بدون فاصله** (`lowercase` / `snake_case` / `kebab-case`) باشد — مانند `atiye/reels/`، `sepanj/podcast/`، `sepanj/video/` و `shared/`. هرگز از حروف بزرگ (مانند `Atiye/Reels`) یا فاصله برای نام مسیرهای اصلی استفاده نکنید تا روی ویندوز، مک، لینوکس و گیت‌هاب همیشه هماهنگ بماند.
 - **بخش عمومی مشترک (`shared/`):** ابزارها، اسکریپت‌ها و دارایی‌های عمومی قابل استفاده در چند پروژه (مانند `env_config.py`، `raw_guard.py`، `srt_validator.py`) باید در `shared/` نگهداری شوند تا تمپلیت‌ها از هم متمایز نشوند و کد تکراری نسازید؛ فایل‌های ایستای اختصاصی **هر برند/تمپلیت** (در صورت نیاز، `< 15 MB`) در `<project>/<medium>/assets/` همان ماژول قرار می‌گیرند.
+- **پکیج‌های عمومی (`packages/`):** هر ابزار/کتابخانه/اسکیل **عمومی و چندپروژه‌ای** (مثل دانلود رسانه یا روش عمومی تدوین چندنفره/چنددوربینه) در `packages/<id>/` با `package.json` و فیلد `whenToUse` می‌آید. ایجنت‌ها با `python shared/scripts/pkg.py search "<خواستهٔ کاربر>"` پکیج مناسب را پیدا می‌کنند و `install`/`run` می‌کنند؛ نصب فقط داخل پوشهٔ `*_local/` همان پکیج. دانش عمومی در پکیج می‌ماند و مشخصات اختصاصی هر پروژه (ترتیب، کادانس، مسیر اپیزود) در `<project>/<medium>/`. راهنما: [packages/README.md](packages/README.md)
+- **اتصالات سرویس‌های بیرونی (`connections/`):** اتصال به حساب‌ها/سرویس‌های بیرونی (مثل یوتیوب و تلگرام) در بخش مجزای `connections/<id>/` با `kind: "connection"` نگهداری می‌شود تا با `packages/` و دسته‌های upstream قاطی نشود؛ `pkg.py` هر دو بخش را می‌شناسد (`--section connections` برای محدودکردن). راهنما: [connections/README.md](connections/README.md)
+- **کانال‌ها و اعتبارنامه‌ها:** نگاشت عمومی کانال‌ها و «پروژه ← کانال» در `shared/channels/registry.json` (گیت‌شده، فقط متادیتای عمومی و بدون راز) نگهداری می‌شود و ابزار `shared/scripts/channels.py` آن را اعتبارسنجی/تشخیص می‌دهد؛ `client_secrets.json` و `request.token` هر کانال فقط در `channels_local/<platform>/<channel-id>/` (ایگنور با `**/*_local/`) ذخیره می‌شود. راز/نشست تلگرام هم فقط در `connections_local/telegram/<profile>/` (ایگنور) است. جزئیات: [connections/youtube/README.md](connections/youtube/README.md) و [connections/telegram/README.md](connections/telegram/README.md)
 - **مسیریابی اسکیل و حافظهٔ پروژه (State-First):** پیش از هر کار فقط entrypoint همان دسته در `.agents/skills/` خوانده می‌شود و پیش از هر تحلیل ساختاری، وضعیت پروژه از `docs/state/<episode>/state.json` بررسی می‌شود. پروتکل کامل: [shared/docs/project_state_protocol.md](shared/docs/project_state_protocol.md) · معماری و تصمیم‌ها: [docs/superpowers/specs/2026-12-16-project-memory-and-skill-routing-design.md](docs/superpowers/specs/2026-12-16-project-memory-and-skill-routing-design.md)
 
 ---
@@ -107,6 +148,7 @@ git pull origin main
 | فوتیج‌ها، لوگوها یا صداهای **ثابت و دائمی** (`< 15 MB`) | `<module>/assets/` |
 | پچ‌های شخصی‌سازی برنامه‌های متن‌باز (`*.patch` + `upstream.json` + شرح کامل) | `development/<app-name>/` *(سورس اصلی فقط در `upstream_local/` ایگنور ❌)* |
 | ابزارها، اعتبارسنج‌ها و دارایی‌های **عمومی و مشترک** بین چند پروژه | `shared/scripts/` یا `shared/assets/` |
+| ابزار/کتابخانه/اسکیل **عمومی چندپروژه‌ای** با manifest و `whenToUse` (مثل دانلود رسانه) | `packages/<id>/` *(نصب runtime فقط در `packages/<id>/*_local/` ❌)* |
 | نقشهٔ ورود خودکار و مسیر‌یاب اسکیل‌ها برای هوش مصنوعی | `AGENTS.md` *(ریشه)* و `.agents/skills/` |
 | تغییر ساختار کلی مخزن یا نحوهٔ مدیریت ریپو | `README.md` *(ریشه)* |
 
@@ -157,6 +199,7 @@ git push origin main
 |---|---|---|
 | [`shared/`](shared/) | ✅ **فعال** | بخش عمومی مشترک همهٔ پروژه‌ها (`env_config.py`، `raw_guard.py`، `srt_validator.py`) + `AGENTS.md` |
 | [`atiye/reels/`](atiye/reels/) | ✅ **فعال (فاز ۱)** | زیرنویس فارسی استاندارد `.srt` ریلز اینستاگرام آتیه آنلاین (تک‌خطی، تقطیع معنایی، کنترل خودکار؛ آمادهٔ توسعه به رندر ویدیو در فاز ۲) |
+| [`bistoori/`](bistoori/) و [`bistoori/video/`](bistoori/video/) | ✅ **فعال (`Video-First`)** | بیستوری تصویری در **FilmCraft 47** (مولتی‌کمرای زنده، ۵ اسلات، حذف نشتی، `-16 LUFS`، زیرنویس فارسی مقاوم به کات با `fcproj_twin.py`) ← استخراج و تکمیل نسخهٔ صوتی در **SoundCraft** (با ۳ موسیقی میانی) |
 | [`sepanj/podcast/`](sepanj/podcast/) | ✅ **فعال و کامل (`v3.0`)** | ادیت فوق‌سریع، غیرمخرب و ۰-دریفتِ پادکست چندلاینهٔ سپنج با **SoundCraft** |
 | [`sepanj/video/`](sepanj/video/) | ✅ **فعال و کامل (`v1.0`)** | ساخت خودکار ویدیوی «سپنج تصویری» (`1080p @ 30fps, 1 Mbps`) از `.psd` + صدا با **Remotion** |
 | [`reels/voice_type_1/`](reels/voice_type_1/) | ✅ **فعال و کامل (`v1.0`)** | قالب مستقل **Reels for Voices Type 1** (`1080×1920`، زوم ۱۰٪، نورپردازی و پلیر اینستاگرام) |
@@ -185,7 +228,34 @@ python sepanj/podcast/scripts/env_config.py
 # ۳. تست سلامت ابزارهای عمومی و زیرنویس ریلز آتیه آنلاین:
 python shared/scripts/env_config.py --require ffmpeg,ffprobe
 python shared/scripts/raw_guard.py selftest
+python shared/scripts/upstream_check.py --selftest
+python shared/scripts/pkg.py --selftest
+python shared/scripts/color_grading_gate.py --selftest
 python atiye/reels/scripts/check_reels_srt.py --selftest
+
+# ۳٫۱. نصب پکیج عمومی TinyASR (اولویت ۱ سراسری ASR) و تست زنجیرهٔ ۳-سطحی (TinyASR -> Active AI -> Whisper):
+python shared/scripts/pkg.py install tinyasr
+python shared/scripts/pkg.py run tinyasr --version
+python shared/scripts/pkg.py run tinyasr --selftest
+python shared/scripts/asr_transcribe.py --selftest
+python shared/scripts/asr_transcribe.py status
+
+# ۳٫۲. نصب پکیج عمومی yt-dlp (دانلود ویدیو/صدا) فقط در پوشهٔ ایگنور runtime_local:
+python shared/scripts/pkg.py install yt-dlp
+python shared/scripts/pkg.py run yt-dlp --version
+
+# ۳٫۳. نصب اتصال یوتیوب (آپلود یوتیوب) فقط باینری در runtime_local:
+python shared/scripts/pkg.py install youtube
+python shared/scripts/pkg.py run youtube -version
+python shared/scripts/channels.py --selftest
+python shared/scripts/pkg.py run youtube --selftest
+# راه‌اندازی OAuth، کانال‌ها/رجیستری و متادیتای JSON: connections/youtube/README.md
+
+# ۳٫۴. نصب اتصال تلگرام (حساب کاربری، Telethon 1.46.0) در runtime_local و تست آفلاین:
+python shared/scripts/pkg.py install telegram
+python shared/scripts/pkg.py run telegram --version
+python shared/scripts/pkg.py run telegram --selftest
+# setup/login تعاملی و api_id/api_hash: connections/telegram/README.md (رازها فقط در connections_local/telegram/)
 
 # ۴. تست و نصب خودکار ابزارهای «سپنج تصویری» (Remotion، FFmpeg، پایتون و پلاگین):
 python sepanj/video/scripts/env_config.py --bootstrap

@@ -325,6 +325,7 @@ def main() -> int:
         (total_sec // 2, "verify_mid.jpg"),
         (max(10, total_sec - 300), "verify_near_end.jpg"),
     ]
+    verify_paths = []
     for sec, name in verify_points:
         if sec < total_sec:
             vpath = ep_dir / name
@@ -346,6 +347,22 @@ def main() -> int:
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
             )
+            if vpath.exists():
+                verify_paths.append(str(vpath))
+
+    # Build ONE combined 2x2 Contact Sheet (~75% fewer visual tokens during AI QA)
+    try:
+        shared_dir = str(VIDEO_ROOT.parent.parent / "shared" / "scripts")
+        if shared_dir not in sys.path:
+            sys.path.insert(0, shared_dir)
+        import contact_sheet  # noqa: E402
+        sheet_path = ep_dir / "verify_contact_sheet.jpg"
+        raw_guard.assert_not_raw_output(str(sheet_path), input_paths=[str(audio_master)], scratch_dir=str(scratch_dir))
+        built = contact_sheet.build_contact_sheet(verify_paths, str(sheet_path), cols=2, tile_w=640)
+        if built:
+            print(f"Verification contact sheet ready (read this single image): {built}", flush=True)
+    except Exception as exc:
+        print(f"[contact_sheet] skipped: {exc}", flush=True)
 
     raw_check = raw_guard.verify_raw_manifest(str(scratch_dir))
     print(

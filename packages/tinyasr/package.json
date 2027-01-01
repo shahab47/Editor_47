@@ -1,0 +1,47 @@
+{
+  "name": "@editor47/tinyasr",
+  "version": "0.1.0",
+  "description": "موتور آفلاین و فوق‌سریع تبدیل گفتار به متن (ASR) تلگرام با مدل‌های کوانتیزهٔ INT4 (~34MB) و پشتیبانی فارسی (fa / en-fa) — اولویت اول ترنسکرایب همهٔ پروژه‌های Editor_47",
+  "kind": "tool",
+  "license": "GPL-3.0-or-later",
+  "private": true,
+  "whenToUse": [
+    "تبدیل گفتار به متن",
+    "تبدیل صوت به متن",
+    "ترنسکرایب صوت و ویدیو",
+    "تولید زیرنویس فارسی با TinyASR",
+    "تشخیص زبان گفتار",
+    "speech to text",
+    "transcribe audio or video",
+    "persian asr tinyasr",
+    "offline transcription"
+  ],
+  "tasks": [
+    "audio.transcribe",
+    "audio.transcribe.persian",
+    "audio.asr.tinyasr",
+    "audio.lid",
+    "subtitle.generate.raw"
+  ],
+  "tags": [
+    "asr",
+    "stt",
+    "tinyasr",
+    "telegram",
+    "persian",
+    "subtitle",
+    "vad",
+    "offline"
+  ],
+  "entrypoint": "run.py",
+  "doc": "README.md",
+  "upstreamId": "tinyasr",
+  "runtime": {
+    "type": "package-installer",
+    "script": "install.py",
+    "target": "runtime_local",
+    "verify_args": [
+      "--version"
+    ]
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "example_only": true,
+  "scene": "interview_01",
+  "position_convention": "audience_view: چپ/راست از دید بیننده‌ای که مقابل مصاحبه‌شونده نشسته است",
+  "cameras": [
+    {
+      "camera_id": "CAM_A",
+      "location_group": "LocA_MainRoom",
+      "position_label": "مرکز روبه‌رو",
+      "aim_direction": "مستقیم به مصاحبه‌شونده",
+      "shot_role": "medium_single",
+      "confidence": 0.95
+    },
+    {
+      "camera_id": "CAM_B",
+      "location_group": "LocA_MainRoom",
+      "position_label": "سمت چپ صحنه",
+      "aim_direction": "مورب به سمت مرکز سوژه",
+      "shot_role": "closeup_3quarter_left",
+      "confidence": 0.82
+    },
+    {
+      "camera_id": "CAM_C",
+      "location_group": "LocA_MainRoom",
+      "position_label": "سمت راست صحنه",
+      "aim_direction": "مورب به سمت مرکز سوژه",
+      "shot_role": "closeup_3quarter_right",
+      "confidence": 0.82
+    },
+    {
+      "camera_id": "CAM_D",
+      "location_group": "LocA_MainRoom",
+      "position_label": "نمای باز اتاق",
+      "aim_direction": "پوشش سوژه و محیط",
+      "shot_role": "wide_master",
+      "confidence": 0.9
+    },
+    {
+      "camera_id": "CAM_E",
+      "location_group": "LocA_MainRoom",
+      "position_label": "زاویه پشت شانه/دو نفره",
+      "aim_direction": "پوشش مصاحبه‌شونده و مصاحبه‌گر",
+      "shot_role": "over_shoulder_two_shot",
+      "confidence": 0.7
+    }
+  ],
+  "required_confirmation": [
+    "این نقشه صرفاً نمونه است و نباید به‌عنوان واقعیت پروژه استفاده شود.",
+    "جهت چپ/راست باید با convention ثابت تعریف شود.",
+    "هر دوربین با contact sheet و فریم هم‌زمان تأیید شود.",
+    "موقعیت فیزیکی دوربین، جهت لنز و نوع قاب جداگانه ثبت شوند."
+  ]
+}

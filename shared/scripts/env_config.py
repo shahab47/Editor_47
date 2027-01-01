@@ -99,9 +99,44 @@ def find_soundcraft_cli():
     return _first_existing(candidates) or "soundcraft-cli"
 
 
+def find_tinyasr_cli():
+    env_p = os.environ.get("TINYASR_CLI")
+    if env_p and os.path.exists(env_p):
+        return env_p
+    repo_root = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+    ext = ".exe" if sys.platform == "win32" else ""
+    pkg_bin = os.path.join(repo_root, "packages", "tinyasr", "runtime_local", f"tinyasr-cli{ext}")
+    if os.path.exists(pkg_bin):
+        return pkg_bin
+    w = shutil.which("tinyasr-cli") or shutil.which("tinyasr-cli.exe")
+    return w or pkg_bin
+
+
+def find_whisper_cli():
+    env_p = os.environ.get("WHISPER_CLI_BIN")
+    if env_p and os.path.exists(env_p):
+        return env_p
+    ext = ".exe" if sys.platform == "win32" else ""
+    candidates = []
+    env_dir = os.environ.get("WHISPER_CPP_DIR")
+    if env_dir:
+        candidates.append(os.path.join(env_dir, f"whisper-cli{ext}"))
+    home = os.path.expanduser("~")
+    candidates += [
+        os.path.join(home, ".cache", "whisper_cpp_cuda", f"whisper-cli{ext}"),
+        os.path.join(home, ".cache", "whisper_cpp", f"whisper-cli{ext}"),
+    ]
+    w = shutil.which("whisper-cli") or shutil.which("whisper-cli.exe")
+    if w:
+        candidates.append(w)
+    return _first_existing(candidates) or f"whisper-cli{ext}"
+
+
 FFMPEG = find_ffmpeg()
 FFPROBE = find_ffprobe(FFMPEG)
 CLI = find_soundcraft_cli()
+TINYASR_CLI = find_tinyasr_cli()
+WHISPER_CLI = find_whisper_cli()
 
 
 def probe_tool(exe, arg):
@@ -120,6 +155,8 @@ def verify_environment():
         "ffmpeg": probe_tool(FFMPEG, "-version"),
         "ffprobe": probe_tool(FFPROBE, "-version"),
         "soundcraft_cli": probe_tool(CLI, "--version"),
+        "tinyasr_cli": probe_tool(TINYASR_CLI, "--version"),
+        "whisper_cli": probe_tool(WHISPER_CLI, "--help"),
     }
 
 

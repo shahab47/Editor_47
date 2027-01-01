@@ -20,7 +20,7 @@
 | `docs/logs/` | **لاگ تجربیات و درس‌آموخته‌های اپیزودها** (`ep1_to_ep4_history_log.md`، `ep5_log.md`...) — ردیابی‌شده در گیت |
 | `assets/` | **فایل‌های عمومی و ثابت همهٔ اپیزودها** (`dashed_stroke_only.png`، `red_circle_logo.png`، `bistoori_podcast.png` و `remotion-plugin/`) روی گیت‌هاب تا ظاهر هیچ دو اپیزودی متمایز نشود |
 | `studio/` | **پروژهٔ عمومی واحد Remotion** (`SepanjVideo.tsx`، تنظیمات گرادیان/انیمیشن/تایمر و `package-lock.json`) ذخیره روی گیت‌هاب |
-| `scripts/` | اسکریپت‌های پورتابل (`env_config.py`، `raw_guard.py`، `prepare_sepanj.py`، `render_sepanj.py`) |
+| `scripts/` | اسکریپت‌های پورتابل (`env_config.py`، `raw_guard.py`، `prepare_sepanj.py`، `render_sepanj.py`، `make_cover.py` برای کاور یوتیوب از PSD) |
 | `references/` | **دانش تدریجی:** `troubleshooting.md` (خطاهای تأییدشده و قاعدهٔ توقف) — فقط وقتی خطا دیدی بخوان |
 | `docs/state/<episode>/` | **حافظهٔ پایدار پروژه:** `state.json` (هش ورودی‌های `.psd`/صدا + خروجی رندرشده) و `STATE.md` — پروتکل: [shared/docs/project_state_protocol.md](../../shared/docs/project_state_protocol.md) |
 | `episodes/` *(ایگنور در گیت ❌)* | **محل فایل‌های خام و خروجی هر اپیزود** (مثلاً `episodes/sepanj 5/` یا هر مسیر `*_local/`) — فایل‌های میانی فقط در `scratch/` ساخته می‌شوند |

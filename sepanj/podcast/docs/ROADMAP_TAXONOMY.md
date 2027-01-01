@@ -46,10 +46,12 @@ flowchart TD
 
 | کد | زیربخش | توضیح و نمونه از سپنج ۵ و ۶ | ابزار فعلی / وضعیت | پارامترهای قابل تنظیم در اپ |
 |---|---|---|---|---|
-| `A1` | **ساختار استاندارد و پورتابل‌سازی محیط** | ۳ لاین مونو گوینده + تک‌لاین `Music` + تک‌لاین `Guests` + `Master`؛ کشف خودکار `soundcraft-cli` و `ffmpeg` روی هر سیستم بدون مسیر ثابت؛ ایمپورت بومی `WAV/MP3/M4A` | ✅ `env_config.py` + `apply_edits.py v3.0` | `SOUNDCRAFT_CLI`, `FFMPEG_BIN`, `sample_rate=44100` |
+| `A1` | **ساختار استاندارد و پورتابل‌سازی محیط** | ۳ لاین مونو گوینده + لاین `Guests` (**حتماً مونو**) + تک‌لاین `Music` (**حتماً استریوی ۲کانالهٔ واقعی** `pan=[-1,1]` برای حفظ استریو ایمیجینگ و فضاسازی) + `Master`؛ کشف خودکار `soundcraft-cli` و `ffmpeg` روی هر سیستم بدون مسیر ثابت؛ ایمپورت بومی `WAV/MP3/M4A` | ✅ `env_config.py` + `apply_edits.py v3.0` + `shared/docs/audio_standards.md` | `SOUNDCRAFT_CLI`, `FFMPEG_BIN`, `sample_rate=44100` |
 | `A2` | **کش اشتراکی تحلیل صوتی** | ساخت موازی `8kHz` + کش مشترک `features_8k_f20.json` برای استفادهٔ همزمان در `C`، `D` و `E` | ✅ `ep_init.py` + `scan_fillers.py` | `analysis_sr=8000`, `frame_ms=20` |
 | `A3` | **موتور ترنسکرایب ترکیبی با تگ `[تپق]`** | میکس موازی ۶ تردی `16kbps` (`3.4 MB` هر ۳۰ دقیقه) برای Scriptivox + خواندن مستقیم بخش انتهایی با برچسب عینی `[تپق: ...]` | ✅ `ep_init.py` + قانون فاز ۲ | `tx_bitrate=16k`, `chunk_min=29.75`, `verbatim_stutter_tags=true` |
 | `A4` | **موتور تایم‌کد دوطرفه، لاگ گیت و حفاظت ۴-دروازه‌ای از فایل خام** | مپ لحظه‌ای `raw <-> live` (`0.10s`) + `--reverse` + بکاپ خودکار + ثبت لاگ در `docs/logs/` + ایگنور `episodes/` و `*_local/` + استثنای `assets/` + **قفل Read-Only + `SHA-256` + `safe_remove` در `raw_guard.py` (۷/۷ تست تهاجمی PASS)** | ✅ `sync_timecodes.py` + `raw_guard.py` + `.gitignore` | `union_host_mapping=true`, `auto_backup=true`, `lock_raw_readonly=true` |
+| `A4.2` | **همگام‌سازی افزایشی ادیت دستی انسان (`Human-in-the-Loop Diff`)** | مقایسهٔ `0.15s` و `0` توکن بین `ai_baseline.json` (یا هر بکاپ `.scraft`) و `.scraft` فعلی -> ساخت `human_state.json` (برش‌ها، بازگردانی‌ها، قفل جابه‌جایی‌های عمدی در برابر هشدار لغزش ریز `<=25ms`، قفل میکسر/پلاگین‌های VST3 و ایمپورت‌های موجود) متصل به کل ۶ اسکریپت پایپ‌لاین | ✅ `project_diff.py` + کل اسکریپت‌های `scripts/` | `micro_nudge_ms=25.0`, `protect_pad_s=0.10`, `auto_snapshot=true` |
+| `A4.3` | **چرخهٔ یادگیری از اختلاف ادیت انسان و ماشین (`Edit Learning Loop`)** | ثبت تغییرناپذیر هر ادیت ماشین و آرشیو بیس‌لاین در `snapshots/`; تشخیص ادیت دستی روی **همهٔ لاین‌ها شامل `Guests`** با `scraft_twin.py` و `human_diff_<rev>.json`؛ پرسش یک‌باره (`check`/`dismiss`) و دسته‌بندی ساختاری ۶گانه (`classify`) بدون تغییر خودکار پروفایل‌ها | ✅ فاز ۱: `shared/scripts/edit_learning.py` (`4/4 selftest`) | `audio_capability_required_for_review=true`, `auto_apply=false`, `ask_once_per_revision=true` |
 
 ---
 
@@ -57,10 +59,10 @@ flowchart TD
 
 | کد | زیربخش | توضیح و نمونه از سپنج ۵ و ۶ | ابزار فعلی / وضعیت | پارامترهای قابل تنظیم در اپ |
 |---|---|---|---|---|
-| `B1` | **دریفت / پرش ذاتی فایل خام** | پرش ناشی از افت سمپل در ضبط (۴ جزیرهٔ `jadid 5`؛ پرش `-7170` سمپل `ghanad 6` در `02:24..63:55`)؛ کشف `dead-zero` + جستجوی دودویی | ✅ `ep_init.py --apply-raw-drift` (`4.0s`) | `dead_zero_min_s=2.0`, `lag_trigger_ms=20`, `exact_44k_pts=5` |
-| `B2` | **دریفت زیر ۲۰ms و کلاک (Sub-20ms)** | فرمول حذف فاصلهٔ میکروفون `(lag_A + lag_B) / 2` روی فیلتر بالاگذر `1200Hz` با دقت `1ms` | ✅ `verify_episode.py --phase-audit` | `hp_freq_hz=1200`, `max_sub_drift_ms=4.0` |
-| `B3` | **قطبیت و تداخل فاز (`Phase & Comb-Filter`)** | تفکیک تأخیر فیزیکی میکروفون/دیوار (`+2ms` شایان، `+9..20ms` دیوار قناد) از خطای سینک؛ و تشخیص معکوس‌شدن فاز کابل XLR (`180°`) | 🟡 تفکیک تأخیر ✅ / هشدار خودکار `180°` XLR 🛠️ | `polarity_corr_thresh=-0.45`, `warn_wall_echo_ms=8.0` |
-| `B4` | **قفل سینک ریپل ۵ لاین و چک نهایی** | چک ۰ سمپل `canon_delta` روی تمام همپوشانی‌ها + عدم تداخل `Music`/`Guests` + همبستگی شکل موج پیوسته (`>=3.5s`) | ✅ `verify_episode.py` (`0.53s`) | `clip_tol_samples=0`, `wave_tol_ms=15.0`, `min_overlap_s=3.5` |
+| `B1` | **دریفت / پرش ذاتی فایل خام (گراف ۳-میکروفونی)** | پرش افت سمپل ضبط (۴ جزیرهٔ `jadid 5`؛ پرش `-7234` سمپل متقارن `ghanad 6` در `02:24..63:55` با تایید همزمان `shayan` و `jadid`)؛ کشف `dead-zero` روی **هر ۳ لاین (شامل مرجع)** + حلگر گراف وزنی `Weighted Least-Squares` روی تمام جفت‌ها + `Triangle Closure` + پشتیبانی چندجزیره‌ای کامل در میکس | ✅ `ep_init.py v3.0` + `sync_dsp.py` | `dead_zero_min_s=2.0`, `drift_thresh_ms=3.0`, `step_thresh_ms=4.0`, `all_pairs_graph=true` |
+| `B2` | **دریفت زیر ۲۰ms و کلاک خطی (Sub-20ms & Clock Drift)** | `Welch Band-Limited GCC-PHAT` با دقت `~0.03ms` + تفکیک اجباری سولوی A/B (حذف Double-Talk) + بررسی **منطقه‌ای ۴-ناحیه‌ای** روی تمام جفت‌ها + رگرسیون خطی دریفت کلاک (`ppm`) + کراس‌چک تایم‌لاین زندهٔ `.scraft` | ✅ `ep_init.py v3.0` + `verify_episode.py v3.0 --phase-audit` | `max_sub_drift_ms=3.5`, `n_zones=4`, `clock_drift_warn_ms=3.0`, `max_lag_ms=45` |
+| `B3` | **قطبیت `180°` XLR و تفکیک اکوی دیوار (`Phase & Polarity`)** | تفکیک تأخیر مستقیم فیزیکی (`~1.4ms` شایان، `~2.3ms` قناد-وطن‌پور) از اکوی دیوار (`8.9ms`) با `robust_direct_lag` و گارد قلهٔ مستقیم `direct_psr` + تشخیص خودکار معکوس‌شدن فاز `180°` از علامت قلهٔ `GCC-PHAT` | ✅ `sync_dsp.py` + `ep_init.py v3.0` + `verify_episode.py v3.0` | `polarity_neg_frac=0.70`, `direct_psr_min=5.0` |
+| `B4` | **قفل سینک ریپل ۵ لاین و چک نهایی تمام‌جفتی + گیت ۴ توازن مونو/چپ-راست** | چک ۰ سمپل `canon_delta` روی تمام همپوشانی‌ها + عدم تداخل `Music`/`Guests` + چک شکل موج زندهٔ `GCC-PHAT` روی **تمام جفت‌های ۳ لاین** با حذف فاصلهٔ میکروفون و رد Double-Talk + **گیت ۴ (`speech_mono_audit.py`):** کنترل مونوبودن لاین‌های گفتار (`Hosts` و `Guests`) و نبود فایل گفتار استریوی نامتوازن در `.scraft` | ✅ `verify_episode.py v3.3` + `shared/scripts/speech_mono_audit.py` | `clip_tol_samples=0`, `wave_tol_ms=4.0`, `min_psr=8.5`, `min_overlap_s=2.4`, `max_lr_diff_db=3.0` |
 
 ---
 
@@ -89,14 +91,14 @@ flowchart TD
 | کد | نوع فاصله | توضیح | وضعیت | رفتار و پارامترها |
 |---|---|---|---|---|
 | `C3.1` | **مکث بلند بین‌جمله‌ای (`>= 1.10s`)** | سکوت مشترک گویندگان یا مکث بلند مهمان | ✅ `ep_init.py` + `scan_fillers.py --guest-file` | کوتاه‌سازی به `target_pause=0.45s` |
-| `C3.2` | **مکث‌های درون‌جمله‌ای (`0.45s..1.09s`)** | مکث کسل‌کنندهٔ وسط یک جملهٔ ناتمام | 🛠️ **اولویت ۱ توسعه** | فشرده‌سازی نرم (`keep_ratio=0.45 -> 0.22..0.32s`) فقط در میانهٔ جمله (نه پایان جمله/شعر!) |
+| `C3.2` | **مکث‌های درون‌جمله‌ای (`0.50s..1.09s`)** | مکث کسل‌کنندهٔ وسط یک جملهٔ ناتمام با **قفل محافظت از شعر و آواز** (`media_twin` تگ `poem`/`singing`) | ✅ `shared/scripts/pacing_polish.py` | `keep_ratio=0.45 -> 0.22..0.34s`, `protect_poems=true` |
 | `C3.3` | **فواصل مرزی و ساختاری** | سکوت ابتدا، قبل/بعد اینترو، قبل/بعد مهمان و موزیک | ✅ `apply_edits.py` | `intro_gap=0.15s`, `pad_before=0.30s`, `pad_after=0.35s` |
 
 #### خانواده `C4` — نفس‌ها و آواهای تنفسی (`Breaths & Respiratory Artifacts`)
 | کد | نوع صدای تنفسی | توضیح | وضعیت | رفتار و پارامترها |
 |---|---|---|---|---|
 | `C4.1` | **نفس بلند / آه / صاف کردن گلو (`P5`)** | «اِحم»، سرفه یا آه سنگین بین دو مکث | ✅ `P5_breath_throat_clear` (سقف سهمیه `15%`) | حذف ریپل پس از تایید شنیداری |
-| `C4.2` | **نفس‌های تیز درون‌جمله‌ای (`Intra-Sentence Gasps`)** | دمِ تیز گوینده وسط جمله | 🛠️ **اولویت ۱ توسعه** | **تضعیف غیرمخرب (`-10 تا -14 dB`) یا `Mute` بدون شیفت** تا ریتم طبیعی تنفس خراب نشود |
+| `C4.2` | **نفس‌های تیز درون‌جمله‌ای (`Intra-Sentence Gasps`)** | دمِ تیز پر-ZCR گوینده وسط جمله | ✅ `shared/scripts/pacing_polish.py` | **تضعیف غیرمخرب (`-12 dB`) بدون شیفت** (`attenuate_no_shift`) تا ریتم طبیعی تنفس خراب نشود |
 
 ---
 
@@ -104,7 +106,7 @@ flowchart TD
 
 | کد | زیربخش | توضیح و دستاورد سپنج ۶ | ابزار فعلی / وضعیت | پارامترهای قابل تنظیم در اپ |
 |---|---|---|---|---|
-| `D1` | **حذف نشتی شکل‌موجی (`Multitrack De-Bleed`)** | `strip_bleed.py v4.1`: لایهٔ ۰ جبران گین پری‌امپ + لایهٔ ۱ کش ۲۰ms + لایهٔ ۲ فیلتر تطبیقی `16-tap Causal FIR R²` و `hf10`؛ حذف کامل Comb-Filtering (`79:07`) و مقاوم تا `18 dB` اختلاف گین | ✅ `strip_bleed.py v4.1` (`12.1s`) | `pre_pad=0.25s`, `post_pad=0.40s`, `min_clear=1.20s`, `fir_r2_bleed=0.45`, `hf10_bleed=0.80`, `fade_ms=50` |
+| `D1` | **حذف نشتی شکل‌موجی (`Multitrack De-Bleed`)** | `strip_bleed.py v4.3`: لایهٔ ۰ جبران گین پری‌امپ + لایهٔ ۱ کش ۲۰ms + لایهٔ ۲ `16-tap Causal FIR R²` و `hf10` + **پدینگ تطبیقی لبه** + **حفاظت خودکار از بازه‌های بازگردانده‌شده یا دست‌زدهٔ انسان (`human_state.json`)** | ✅ `strip_bleed.py v4.3` (`~9s`) | `pre_pad=0.25s`, `post_pad=0.40s`, `overlap_pre=0.06s`, `overlap_post=0.08s`, `min_clear=1.20s`, `fade_ms=50` |
 | `D2` | **فیدها و حذف تق‌تق لبهٔ برش (`De-Click Fades`)** | میکروفید `10ms` روی برش‌های ریپل، `50ms` روی لبه‌های `strip_bleed` و `15–30ms` روی دوخت‌های مهمان | ✅ `apply_edits.py` + `strip_bleed.py` | `ripple_fade_ms=10`, `bleed_fade_ms=50`, `guest_fade_ms=15` |
 | `D3` | **بهداشت فرکانسی و صدای دهان (`Voice Hygiene`)** | `HPF 85–90Hz` (سایدچین کمپرسور روی گویندگان و مهمان‌ها) + ماژول‌های آینده: `eq_7band` HPF واقعی، `de_esser` بومی SoundCraft، `Mouth De-Click` و `De-Plosive` | 🟡 سایدچین `HPF` ✅ / `eq_7band` + `de_esser` 🛠️ | `hpf_hz=80`, `de_esser_thresh`, `declick_sens` |
 
@@ -114,8 +116,8 @@ flowchart TD
 
 | کد | زیربخش | توضیح | ابزار فعلی / وضعیت | پارامترهای قابل تنظیم در اپ |
 |---|---|---|---|---|
-| `E1` | **همسان‌سازی غیرمخرب تک‌کلیپ (`Clip Gain`)** | اندازه‌گیری فقط-خواندنی `LUFS` هر مهمان و آهنگ و اعمال **غیرمخرب** از طریق `clip.gain` روی خود کلیپ اصلی (صفر فایل `_norm.wav`!) + کمپرسور/لیمیتر غیرمخرب روی لاین‌های `Guests` و `Music` | ✅ `apply_edits.py v3.0` + `level_project.py v2.2` | `guest_lufs=-16.0`, `music_lufs=-17.5`, `max_clip_gain=18.0` |
-| `E2` | **ترازسازی غیرمخرب گویندگان استودیو** | Solo Active RMS واقعی + کمپرسور `3:1` + لیمیتر اسلات ۱ + کالیبراسیون حلقه‌بسته با بانس ۳۵ ثانیه‌ای | ✅ `level_project.py v2.2` (`~18s`) | `target_lufs=-16.0`, `comp_ratio=3.0`, `comp_knee=8.0` |
+| `E1` | **همسان‌سازی غیرمخرب تک‌کلیپ (`Clip Gain`) + زیرصدای موسیقی استاندارد** | اندازه‌گیری فقط-خواندنی `LUFS`/`RMS` هر مهمان و آهنگ و اعمال **غیرمخرب** از طریق `clip.gain` روی خود کلیپ اصلی (صفر فایل `_norm.wav`!) + کمپرسور/لیمیتر غیرمخرب روی لاین‌های `Guests` و `Music`؛ برای موسیقی زیر گفتار محاسبهٔ صفر-توکن با `shared/scripts/music_bed_level.py` (خلوت `-30..-34 LUFS`، استاندارد `-34..-36 LUFS`، شلوغ `-36..-38 LUFS` — مرجع: `shared/docs/audio_standards.md`) | ✅ `apply_edits.py v3.0` + `level_project.py v2.2` + `shared/scripts/music_bed_level.py` | `guest_lufs=-16.0`, `music_lufs=-17.5`, `bed_sparse=-32`, `bed_std=-34`, `max_clip_gain=18.0` |
+| `E2` | **ترازسازی غیرمخرب گویندگان استودیو** | Solo Active RMS واقعی + کمپرسور `3:1` + لیمیتر اسلات ۱ + کالیبراسیون حلقه‌بسته با بانس ۳۵ ثانیه‌ای + **احترام خودکار به قفل میکسر و پلاگین‌های VST3 انسانی (`human_mixer_locks`)** | ✅ `level_project.py v2.3` (`~18s`) | `target_lufs=-16.0`, `comp_ratio=3.0`, `comp_knee=8.0`, `respect_human_mixer=true` |
 | `E3` | **لاین مستر و محافظت True Peak** | لیمیتر محافظ `Master` (`-1.5 dB` + لیمیتر `20:1`) و بالانس `+1.5 dB` روی `Music`/`Guests` | ✅ `level_project.py v2.2` | `master_ceiling_db=-1.5`, `master_lookahead_ms=5.0` |
 | `E4` | **ترازسازی پویای طول اپیزود (`Vocal Rider`)** | جبران خودکار دور/نزدیک شدن گوینده به میکروفون در طول ۲ ساعت | 🛠️ پیشنهادی برای اپلیکیشن | `rider_range_db=3.0`, `rider_window_s=5.0` |
 
@@ -127,8 +129,8 @@ flowchart TD
 |---|---|---|---|---|
 | `F1` | **سلام آغازین و اینترو** | پاکسازی سکوت/تپق سلام، درج فایل اصلی اینترو روی `Music` با `clip.gain` غیرمخرب | ✅ `ep_init.py` + `apply_edits.py v3.0` | `greeting_scan_s=90` |
 | `F2` | **تطبیق و لیست فوری کسری‌ها** | تطبیق آهنگ‌ها و مهمانان نام‌برده‌شده در متن با پوشه‌های `ahang` و `Mihman` و اعلام فوری کسری به کاربر | ✅ قانون فاز ۲ | `music_dir`, `guest_dir` |
-| `F3` | **مونتاژ غیرمخرب موزیک‌ها** | **ممنوعیت ساخت فایل کوتاه‌شده!** ایمپورت فایل اصلی آهنگ روی `Music` -> تریم غیرمخرب (`edit.trim_clip` از شروع خواندن خواننده، حداکثر `60..90s` تا سر ضرب) + `edit.fades_create` + `clip.gain` | ✅ `apply_edits.py v3.0` | `max_music_s=90`, `fade_in_s=0.15`, `fade_out_s=2.5` |
-| `F4` | **مونتاژ و ادیت کامل مهمان‌ها (مثل گویندگان!)** | **ممنوعیت ساخت فایل دوخته‌شده یا نرمالایزشدهٔ یکسره!** ایمپورت اصل فایل مهمان (و اصل فایل اصلاحی مثل شعر بهاره) روی `Guests` -> اسکن `scan_fillers.py --guest-file` -> اجرای برش‌های سکوت/فیلر/تپق (`guest_cuts`) و دوخت‌های اصلاحی (`guest_splices`) **مستقیماً داخل تایم‌لاین SoundCraft** با فید نرم و `clip.gain` | ✅ `scan_fillers.py v2.3` + `apply_edits.py v3.0` | `guest_cuts`, `guest_splices`, `pad_before=0.30s`, `pad_after=0.35s` |
+| `F3` | **مونتاژ غیرمخرب و هوشمند موزیک‌ها (قوانین ۵گانه + موتور کادانس `MIR`)** | **۱) اولویت تغییر مبحث / درخواست صریح گوینده** (و توازن فواصل بین قطعات به‌عنوان معیار دوم)؛ **۲) مدت پخش `60..90s` دقیقاً از شروع خواندن خواننده** (حذف پیش‌درآمد سازی)؛ **۳) فید ورودی `0.35..0.40s` و فید خروجی `3.5s` (Outro: `4.5s`) با منحنی مقعر/توررفته (`Exponential` — ممنوعیت فید محدب `EqualPower`/`Logarithmic` روی موزیک!) و اورلپ رادیویی `2.0s`** (ورود گویندهٔ بعدی روی ۲ ثانیهٔ پایانی فیدآوت پس از افت اولیهٔ ~`-15 dB` — در Outro نهایی `0s`)؛ **۴) پایان موسیقایی روی نقطهٔ حل/تغییر ضرب (`Cadence & Rhythm-Change Ending`)** با امتیازدهی ۴مؤلفه‌ای `music_analyzer.py` (تغییر ساختاری Foote، افت انرژی وکال پایان جمله، تغییر فلوکس ریتمیک/تغییر ضرب، و فرود انرژی) + تایید شنیداری؛ **۵) ۱۰۰٪ غیرمخرب** (`file.import_audio` اصل فایل -> `edit.trim_clip` + `edit.fades_create` + `clip.gain` به `-17.5 LUFS` با سقف True Peak `-1.0 dBFS` روی برش فعال — صفر فایل `_trimmed`/`_norm`!) | ✅ `music_analyzer.py v1.0` + `apply_edits.py v3.3` + `verify_episode.py v3.2` | `dur=60..90s`, `vocal_onset=true`, `fade_in_s=0.40`, `fade_out_s=3.50`, `fade_shape=exponential`, `outro_overlap_s=2.0`, `music_lufs=-17.5` |
+| `F4` | **مونتاژ و ادیت کامل مهمان‌ها (مثل گویندگان!) + مونو میکس اصولی** | **ممنوعیت ساخت فایل دوخته‌شده یا نرمالایزشدهٔ یکسره!** ابتدا بررسی کانال/توازن چپ-راست با `shared/scripts/speech_mono_audit.py` (در فایل ۲کانالهٔ نامتوازن یا دوال‌مونو: ایزوله‌سازی بومی کانال سالم با `track.split_into_mono` و حذف کانال خراب؛ در استریوی هم‌فاز متعادل: `mono_sum` در `scratch/`) ← ایمپورت روی لاین **مونوی** `Guests` ← اسکن `scan_fillers.py --guest-file` ← اجرای برش‌های سکوت/فیلر/تپق (`guest_cuts`) و دوخت‌های اصلاحی (`guest_splices`) **مستقیماً داخل تایم‌لاین SoundCraft** با فید نرم و `clip.gain` | ✅ `speech_mono_audit.py` + `scan_fillers.py v2.3` + `apply_edits.py v3.0` | `guest_cuts`, `guest_splices`, `pad_before=0.30s`, `pad_after=0.35s`, `mono_strategy` |
 
 ---
 
@@ -137,4 +139,5 @@ flowchart TD
 1. **اولویت ۱ — `C3.2` (فشرده‌سازی نرم مکث‌های درون‌جمله‌ای `0.50..1.09s -> 0.25s`) + `C4.2` (تضعیف بدون شیفت نفس‌های تیز وسط جمله):** زیر ۱ ثانیه روی کش `features_8k_f20.json`، بیشترین اثر روی روانی کلام.
 2. **اولویت ۲ — `C2.4` و `C2.6` (کلیدواژه‌های Studio Retake + پاس سبک LLM برای اصلاحات واژگانی درجا).**
 3. **اولویت ۳ — یکپارچه‌سازی تنظیمات در `sepanj_pipeline_config.json` + گزارش عددی `qa_report.json` به تفکیک هر کد (`B1..F4`).**
-4. **اولویت ۴ — `B3` (هشدار خودکار فاز `180°` XLR)، `D3` (`eq_7band` + `de_esser` بومی SoundCraft) و `E4` (`Vocal Rider`).**
+4. **اولویت ۴ — `D3` (`eq_7band` + `de_esser` بومی SoundCraft) و `E4` (`Vocal Rider`).**
+5. **اولویت ۵ — پیاده‌سازی `A4.3` (چرخهٔ یادگیری از اختلاف ادیت انسان و ماشین):** در فاز اول فقط ثبت رویدادهای ماشین/انسان، آرشیو بیس‌لاین‌ها، تشخیص `pending_review` و پرسش یک‌باره با موتور مشترک `shared/scripts/edit_learning.py`؛ فازهای بررسی شنیداری و پیشنهاد/بک‌تست پس از فراهم‌شدن مدل شنوا. جزئیات: [shared/docs/edit_learning_loop.md](../../../shared/docs/edit_learning_loop.md).

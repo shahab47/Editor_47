@@ -4,88 +4,198 @@
   "episode": "Episode Shabe Yalda",
   "generated_at": "2026-12-16T07:09:18",
   "project": {
-    "path": "D:\\Editor_47-main\\bistoori plus\\Podcast\\Episode Shabe Yalda\\scratch\\timeline.json",
-    "sha256": "6a0c2f05ab2a06c927e77b6e2a03d3447e093ddaa1f595451f52edb1cbecec9e",
-    "size": 3740,
-    "mtime": "2026-12-16T07:09:23",
-    "episode_json_path": null,
-    "episode_json_sha256": null
+    "path": "D:\\Editor_47-main\\bistoori plus\\Podcast\\Episode Shabe Yalda\\Episode Shabe Yalda.scraft",
+    "sha256": "b396b171a458ecb92a5538d24d76da0c521a01e56dafc06264de5150e035b94b",
+    "size": 609773,
+    "mtime": "2026-12-21T17:11:22"
   },
   "structure": {
-    "timeline": [
+    "tracks": [
       {
-        "slot": "music_khali",
-        "start_s": 0.0,
-        "dur_s": 47.621,
-        "source": "MusicKhali Bistoori.mp3"
+        "name": "Guests",
+        "kind": "audio",
+        "clip_count": 150
       },
       {
-        "slot": "guest_1",
-        "start_s": 47.621,
-        "dur_s": 473.571,
-        "source": "آرش رحیمی.m4a"
+        "name": "Host",
+        "kind": "audio",
+        "clip_count": 25
       },
       {
-        "slot": "song_1",
-        "start_s": 521.192,
-        "dur_s": 278.682,
-        "source": "آرش رحیمی آهنگ .mp3"
+        "name": "Master",
+        "kind": "master",
+        "clip_count": 0
       },
       {
-        "slot": "guest_2",
-        "start_s": 799.874,
-        "dur_s": 243.521,
-        "source": "بهاره خامنه پور شب یلدا.m4a"
+        "name": "Music",
+        "kind": "audio",
+        "clip_count": 13
       },
       {
-        "slot": "song_2",
-        "start_s": 1043.395,
-        "dur_s": 236.787,
-        "source": "آهنگ بهاره خامنه پور.mp3"
+        "name": "Titraj Music",
+        "kind": "audio",
+        "clip_count": 1
       },
       {
-        "slot": "guest_3",
-        "start_s": 1280.182,
-        "dur_s": 198.507,
-        "source": "رضا باقر پور.m4a"
-      },
-      {
-        "slot": "guest_4",
-        "start_s": 1478.689,
-        "dur_s": 126.315,
-        "source": "رضا عمرانی.m4a"
-      },
-      {
-        "slot": "guest_5",
-        "start_s": 1605.004,
-        "dur_s": 20.715,
-        "source": "سینا جمالیان.m4a"
+        "name": "Titraj Voices",
+        "kind": "audio",
+        "clip_count": 13
       }
     ],
-    "episode_number": null,
-    "total_s": 1625.719,
-    "missing_slots": [
-      "titraj",
-      "greeting",
-      "intro",
-      "opening_music",
-      "song_3",
-      "song_4",
-      "song_5",
-      "outro_variable",
-      "outro_fixed",
-      "outro_music"
-    ]
+    "music_slots": [
+      {
+        "clip_id": 70,
+        "name": "MusicKhali Bistoori",
+        "source_base": "MusicKhali Bistoori.wav",
+        "start_s": 154.86,
+        "end_s": 201.431,
+        "gain_db": -7.0,
+        "fade_in_s": 0.35,
+        "fade_out_s": 3.5
+      },
+      {
+        "clip_id": 517,
+        "name": "آهنگ شروع - قمرالملوک وزیری - اکنون که مرا وضع وطن در نظر آمد",
+        "source_base": "آهنگ شروع - قمرالملوک وزیری - اکنون که مرا وضع وطن در نظر آمد.wav",
+        "start_s": 308.012,
+        "end_s": 374.912,
+        "gain_db": -1.5,
+        "fade_in_s": 0.38,
+        "fade_out_s": 3.5
+      },
+      {
+        "clip_id": 80,
+        "name": "آرش رحیمی آهنگ ",
+        "source_base": "آرش رحیمی آهنگ.wav",
+        "start_s": 1358.782,
+        "end_s": 1448.682,
+        "gain_db": -4.1,
+        "fade_in_s": 0.38,
+        "fade_out_s": 3.5
+      },
+      {
+        "clip_id": 76,
+        "name": "آهنگ بهاره خامنه پور",
+        "source_base": "آهنگ بهاره خامنه پور.wav",
+        "start_s": 1685.104,
+        "end_s": 1765.804,
+        "gain_db": -8.1,
+        "fade_in_s": 0.38,
+        "fade_out_s": 3.5
+      },
+      {
+        "clip_id": 106,
+        "name": "آهنگ رضا باقر پور",
+        "source_base": "آهنگ رضا باقر پور.wav",
+        "start_s": 1959.994,
+        "end_s": 2029.494,
+        "gain_db": -6.1,
+        "fade_in_s": 0.38,
+        "fade_out_s": 3.5
+      },
+      {
+        "clip_id": 84,
+        "name": "سپیده ربیعی آهنگ",
+        "source_base": "سپیده ربیعی آهنگ.wav",
+        "start_s": 2095.734,
+        "end_s": 2171.234,
+        "gain_db": -1.9,
+        "fade_in_s": 0.38,
+        "fade_out_s": 3.5
+      },
+      {
+        "clip_id": 112,
+        "name": "آهنگ رضا عمرانی",
+        "source_base": "آهنگ رضا عمرانی.wav",
+        "start_s": 2294.614,
+        "end_s": 2378.114,
+        "gain_db": -7.3,
+        "fade_in_s": 0.38,
+        "fade_out_s": 3.5
+      },
+      {
+        "clip_id": 124,
+        "name": "آهنگ سینا جمالیان",
+        "source_base": "آهنگ سینا جمالیان.wav",
+        "start_s": 3031.144,
+        "end_s": 3120.944,
+        "gain_db": -5.1,
+        "fade_in_s": 0.38,
+        "fade_out_s": 3.5
+      },
+      {
+        "clip_id": 128,
+        "name": "شاهین شهسواری «از خون جوانان وطن»",
+        "source_base": "شاهین شهسواری _از خون جوانان وطن_.wav",
+        "start_s": 3369.144,
+        "end_s": 3442.144,
+        "gain_db": -5.4,
+        "fade_in_s": 0.38,
+        "fade_out_s": 3.5
+      },
+      {
+        "clip_id": 138,
+        "name": "آهنگ فواد شهابیان",
+        "source_base": "آهنگ فواد شهابیان.wav",
+        "start_s": 3521.574,
+        "end_s": 3584.374,
+        "gain_db": 8.9,
+        "fade_in_s": 0.38,
+        "fade_out_s": 3.5
+      },
+      {
+        "clip_id": 88,
+        "name": "افشین قناد  آهنگ یک",
+        "source_base": "افشین قناد  آهنگ یک.wav",
+        "start_s": 3766.624,
+        "end_s": 3859.624,
+        "gain_db": -4.6,
+        "fade_in_s": 0.38,
+        "fade_out_s": 2.2
+      },
+      {
+        "clip_id": 92,
+        "name": "افشین قناد  آهنگ دو",
+        "source_base": "افشین قناد  آهنگ دو.wav",
+        "start_s": 3884.004,
+        "end_s": 3952.404,
+        "gain_db": -4.5,
+        "fade_in_s": 0.38,
+        "fade_out_s": 3.5
+      },
+      {
+        "clip_id": 142,
+        "name": "همایون شجریان - هوای زمزمه هایت",
+        "source_base": "همایون شجریان - هوای زمزمه هایت.wav",
+        "start_s": 4543.024,
+        "end_s": 4831.562,
+        "gain_db": -7.5,
+        "fade_in_s": 3.5,
+        "fade_out_s": 2.5
+      }
+    ],
+    "timeline_duration_s": 4831.56
   },
   "last_ai_change": {
-    "time": "2026-12-16T07:09:23",
-    "stage": "build_plan",
-    "tool": "build_plan.py",
-    "summary": "8 slots / 10 missing",
-    "sha256_after": "6a0c2f05ab2a06c927e77b6e2a03d3447e093ddaa1f595451f52edb1cbecec9e",
-    "sha256_before": "6a0c2f05ab2a06c927e77b6e2a03d3447e093ddaa1f595451f52edb1cbecec9e"
+    "time": "2026-12-21T05:32:54",
+    "stage": "human_preserving_merge_v3",
+    "tool": "project_diff.py",
+    "summary": "6 tracks / 202 clips",
+    "sha256_after": "ff0503ff34d0d4bdd057d9b0e69493b0284b4993bd017e275cca5e8391abef02",
+    "sha256_before": "ff0503ff34d0d4bdd057d9b0e69493b0284b4993bd017e275cca5e8391abef02"
   },
-  "last_human_change": null,
+  "last_human_change": {
+    "time": "2026-12-21T17:11:23",
+    "diff_file": null,
+    "sha256": "b396b171a458ecb92a5538d24d76da0c521a01e56dafc06264de5150e035b94b",
+    "summary": {
+      "cut_added": 1,
+      "clip_trimmed": 1,
+      "clip_moved": 517,
+      "clip_fade_changed": 1,
+      "shift_s": null
+    }
+  },
   "pending_review": false,
   "analysis_cache": {},
   "notes": []

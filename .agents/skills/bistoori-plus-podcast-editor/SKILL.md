@@ -16,7 +16,7 @@ description: >-
 
 1. **فایل خام هرگز:** `Podcast/<episode>/`، ویس‌ها، آهنگ‌ها و `assets/` حذف/جابه‌جا/بازنویسی نمی‌شوند؛ پاک‌سازی فقط داخل `<episode>/scratch/` با `raw_guard.safe_remove`.
 2. **۱۰۰٪ غیرمخرب + ترتیب ثابت ۹ slot:** هرگز `_trimmed`/`_norm`/`_clean` نساز؛ ترتیب titraj ← greeting ← music_khali ← intro ← opening_music ← guest_i/song_i ← outro_variable ← outro_fixed (+ outro_music) حفظ می‌شود.
-3. **State-first:** پیش از هر تحلیل ساختاری `project_state.py --check` بزن؛ اگر `fresh` بود ساختار را از `docs/state/<episode>/state.json` بخوان و **دوباره کشف نکن**.
+3. **State-first + سیاست سراسری ASR:** پیش از هر تحلیل ساختاری `project_state.py --check` بزن؛ اگر `fresh` بود ساختار را از `docs/state/<episode>/state.json` بخوان و **دوباره کشف نکن**. برای ترنسکرایب فایل‌های گفتاری همیشه ترتیب **`1. TinyASR → 2. Active AI Model → 3. Whisper`** ([`shared/docs/asr_policy.md`](../../../shared/docs/asr_policy.md) · `shared/scripts/asr_transcribe.py`) اجرا می‌شود.
 
 ## جدول مسیریابی — فقط فایل لازم همان کار
 

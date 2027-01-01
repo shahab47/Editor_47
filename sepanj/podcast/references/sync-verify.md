@@ -10,6 +10,7 @@
 - `CLIP SYNC: OK` با `drift_errs=0` و `insert_overlaps=0`
 - `WAVE SYNC GCC-PHAT ALL PAIRS: OK <= 4.0ms`
 - یک بار `--phase-audit` منطقه‌ای با چک `Triangle Closure`، دریفت کلاک و فاز `180°`
+- `SPEECH MONO & L/R BALANCE: OK` (بازرسی خودکار همهٔ لاین‌های گفتار در `.scraft` از طریق `shared/scripts/speech_mono_audit.py` برای جلوگیری از پخش استریوی یک‌طرفه یا حذف کانال راست روی لاین مونو)
 
 ## جایگاه دقیق Strip-Bleed شکل‌موجی (`D1` — `strip_bleed.py v4.2`)
 

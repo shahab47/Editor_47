@@ -1,0 +1,193 @@
+{
+  "schema_version": "1.1.0",
+  "opt_in": {
+    "decision": "pending|accepted|declined|deferred",
+    "asked_at": "ISO-8601|null",
+    "decided_at": "ISO-8601|null",
+    "decided_by": "user|null",
+    "scope": "none|quick_qc|technical_match|full_look",
+    "nle_target": "auto|resolve|premiere|ae|filmcraft|remotion",
+    "notes": "string"
+  },
+  "reused_from": {
+    "raw_manifest": "path|null",
+    "project_twin": "path|null",
+    "proxies_dir": "path|null",
+    "durable_state": "path|null"
+  },
+  "stage_plan": [
+    {
+      "stage": "string",
+      "status": "required|reused|skipped|done|blocked",
+      "reference": "references/<file>.md|null",
+      "reason": "string"
+    }
+  ],
+  "project": {
+    "id": "string",
+    "name": "string",
+    "module": "string|null",
+    "episode": "string|null",
+    "project_type": "multicam_interview|single_cam|reels_footage|motion_graphics|documentary|film|commercial|music_video|event|other",
+    "intent": {
+      "description": "string",
+      "references": [],
+      "approved_by": "string|null"
+    },
+    "deliverable": {
+      "dynamic_range": "SDR|HDR|unknown",
+      "color_space": "string",
+      "resolution": "string",
+      "frame_rate": "string",
+      "codec": "string"
+    },
+    "software": [
+      {
+        "name": "DaVinci Resolve Studio|Premiere Pro|After Effects|FilmCraft 47|Remotion|other",
+        "version": "string"
+      }
+    ],
+    "protected_slots_or_tracks": [],
+    "state_version": 1,
+    "status": "pending|declined|intake|analysis|conform|color_pipeline|baseline|matching|application|qc|delivery|blocked|needs_human_review|rollback"
+  },
+  "assets": [
+    {
+      "asset_id": "string",
+      "path": "string",
+      "size_bytes": "integer|null",
+      "mtime_epoch": "number|null",
+      "checksum": "string|null",
+      "checksum_source": "raw_manifest|computed|skipped",
+      "camera_id": "string|null",
+      "metadata": {
+        "container": "string",
+        "codec": "string",
+        "profile": "string|null",
+        "bit_depth": "integer|null",
+        "chroma_subsampling": "string|null",
+        "pix_fmt": "string|null",
+        "width": "integer",
+        "height": "integer",
+        "frame_rate": "string",
+        "avg_frame_rate": "string|null",
+        "is_vfr": "boolean|null",
+        "duration_s": "number|null",
+        "scan": "progressive|interlaced|unknown",
+        "rotation": "integer|null",
+        "pixel_aspect": "string|null",
+        "gamma": "string|null",
+        "gamut": "string|null",
+        "color_primaries": "string|null",
+        "transfer_characteristics": "string|null",
+        "matrix_coefficients": "string|null",
+        "color_range": "string|null",
+        "timecode": "string|null",
+        "audio_sample_rate": "integer|null",
+        "audio_channels": "integer|null"
+      },
+      "source_color_space": "string|unknown",
+      "input_transform": "string|none|pending",
+      "conform_status": "native|transcoded|proxy|needs_review",
+      "flags": []
+    }
+  ],
+  "cameras": [
+    {
+      "camera_id": "string",
+      "location_group": "string|unknown",
+      "make_model": "string|unknown",
+      "lens": "string|unknown",
+      "recording_profile": "string|unknown",
+      "position_label": "string|unknown",
+      "position_reference_frame": "subject_view|audience_view|stage_view|room_map",
+      "physical_position": {
+        "x": "number|null",
+        "y": "number|null",
+        "z": "number|null"
+      },
+      "aim_direction": "string|unknown",
+      "shot_role": "wide|medium|closeup|over_shoulder|insert|unknown",
+      "confidence": 0.0,
+      "evidence": []
+    }
+  ],
+  "scenes": [
+    {
+      "scene_id": "string",
+      "description": "string",
+      "location": "string|unknown",
+      "time_of_day": "day|night|mixed|unknown",
+      "lighting": [],
+      "subjects": [],
+      "shots": [
+        "shot_id"
+      ],
+      "continuity_group": "string",
+      "creative_intent": "string|unknown"
+    }
+  ],
+  "shots": [
+    {
+      "shot_id": "string",
+      "asset_ids": [],
+      "scene_id": "string",
+      "camera_id": "string|null",
+      "start_timecode": "string",
+      "end_timecode": "string",
+      "camera_motion": "locked|pan|tilt|handheld|gimbal|dolly|drone|zoom|mixed|unknown",
+      "motion_confidence": 0.0,
+      "representative_frames": [
+        {
+          "timecode": "string",
+          "reason": "start|q25|middle|q75|end|scene_change|lighting_change|motion_event|manual",
+          "path": "string|null"
+        }
+      ],
+      "contact_sheet": "string|null",
+      "reference_shot_id": "string|null",
+      "grade_status": "ungraded|technical|matched|creative|qc_pass|blocked"
+    }
+  ],
+  "color_pipeline": {
+    "working_space": "string|pending",
+    "input_transform_policy": "string",
+    "output_transform": "string|pending",
+    "look_id": "string|null",
+    "ocio_config_hash": "string|null",
+    "double_transform_check": "pass|fail|pending"
+  },
+  "checkpoints": [
+    {
+      "checkpoint_id": "string",
+      "created_at": "ISO-8601",
+      "stage": "string",
+      "artifact_path": "string",
+      "sha256": "string|null",
+      "note": "string"
+    }
+  ],
+  "changes": [
+    {
+      "change_id": "string",
+      "timestamp": "ISO-8601",
+      "state_version": 1,
+      "skill": "string",
+      "target": "asset_id|shot_id|scene_id|color_group",
+      "before": {},
+      "after": {},
+      "reason": "string",
+      "evidence": [],
+      "tests": [],
+      "result": "pass|fail|needs_review",
+      "rollback_checkpoint": "string"
+    }
+  ],
+  "qc": {
+    "status": "not_run|pass|fail|conditional",
+    "failed_attempts": 0,
+    "issues": [],
+    "reviewed_shots": [],
+    "proof_sheets": []
+  }
+}

@@ -32,6 +32,7 @@ Read and follow the complete single-source documentation in:
 |---|---|
 | معماری PSD/صدا، لایه‌ها، ویژوالایزر، پریست رندر | [sepanj/video/SKILL.md](../../../sepanj/video/SKILL.md) (فقط همین یک فایل) |
 | آماده‌سازی/رندر و خطاهای تأییدشده | [sepanj/video/references/troubleshooting.md](../../../sepanj/video/references/troubleshooting.md) |
+| دروازهٔ یک‌بارهٔ کالرگریدینگ (پیش از رندر/خروجی) | [shared/docs/color_grading_policy.md](../../../shared/docs/color_grading_policy.md) · `color_grading_gate.py status` ← در صورت تأیید کاربر [packages/color-grading/SKILL.md](../../../packages/color-grading/SKILL.md) |
 
 - اگر `sepanj/video/docs/state/<episode>/state.json` موجود و `fresh` است، ورودی‌ها (`.psd`/صدا) را دوباره تحلیل نکن؛ `render_sepanj.py` خودش می‌گوید `STATE: output already fresh; use --force to re-render`.
 - پروتکل حافظه: [shared/docs/project_state_protocol.md](../../../shared/docs/project_state_protocol.md) · خطاهای CLI: [shared/docs/soundcraft_cli_notes.md](../../../shared/docs/soundcraft_cli_notes.md)

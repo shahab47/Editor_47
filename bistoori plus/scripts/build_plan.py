@@ -99,26 +99,29 @@ def resolve(ep, rel):
     return p
 
 
-def _find_shared_state_module():
-    """Walk up to 5 parents looking for shared/scripts/project_state.py; import lazily."""
+def _find_shared_script(name):
+    """Walk up to 5 parents looking for `shared/scripts/<name>.py`; import lazily."""
     cur = os.path.dirname(os.path.abspath(__file__))
     for _ in range(5):
-        cand = os.path.join(cur, "shared", "scripts", "project_state.py")
+        cand = os.path.join(cur, "shared", "scripts", f"{name}.py")
         if os.path.exists(cand):
             lib = os.path.dirname(cand)
             if lib not in sys.path:
                 sys.path.insert(0, lib)
             try:
-                import project_state as ps
-                return ps
+                return __import__(name)
             except Exception as exc:  # pragma: no cover - defensive only
-                print(f"[state] cannot import project_state.py: {exc}")
+                print(f"[shared] cannot import {name}.py: {exc}")
                 return None
         parent = os.path.dirname(cur)
         if parent == cur:
             break
         cur = parent
     return None
+
+
+def _find_shared_state_module():
+    return _find_shared_script("project_state")
 
 
 def write_durable_state(episode_dir, timeline, episode_json):
@@ -238,6 +241,23 @@ def main():
 
     out = {"episode": cfg.get("episode_number"), "total_s": total, "slots": slots,
            "missing": [{"slot": a_, "label": b, "expected": c} for a_, b, c in missing]}
+
+    # Mandatory speech mono & L/R balance check on all non-music voice files
+    sma = _find_shared_script("speech_mono_audit")
+    speech_mono_warnings = []
+    if sma is not None:
+        for s in slots:
+            if s.get("role") != "music" and s.get("src") and os.path.isfile(s["src"]):
+                res = sma.analyze_speech_file(s["src"])
+                s["speech_mono_audit"] = res
+                if res.get("needs_action"):
+                    speech_mono_warnings.append((s["slot"], os.path.basename(s["src"]), res))
+        out["speech_mono_warnings"] = [
+            {"slot": sl, "file": fn, "status": r["status"], "diff_lr_db": r["diff_lr_db"],
+             "phase_corr": r["phase_corr"], "strategy": r["strategy"]}
+            for sl, fn, r in speech_mono_warnings
+        ]
+
     os.makedirs(os.path.join(ep, "scratch"), exist_ok=True)
     op = os.path.join(ep, "scratch", "timeline.json")
     with open(op, "w", encoding="utf-8") as f:
@@ -246,6 +266,11 @@ def main():
     write_durable_state(ep, out, cfg)
     for s in slots:
         print(f"  {s['start_s']:9.2f}s  {s['dur_s']}s  {s['slot']:<16} {os.path.basename(s['src'])}")
+    if speech_mono_warnings:
+        print("\nهشدار مونو/بالانس چپ‌و‌راست گفتار (نیازمند مونوسازی اصولی در مونتاژ):")
+        for sl, fn, r in speech_mono_warnings:
+            print(f"  - [{r['status']}] {sl} ({fn}): L={r['l_rms_db']} dB, R={r['r_rms_db']} dB, "
+                  f"diff={r['diff_lr_db']:+.2f} dB, corr={r['phase_corr']:+.3f} -> {r['strategy']}")
     if missing:
         print("\nفایل‌های کسری (فوری به کاربر اعلام شود):")
         for sl, lb, ex in missing:

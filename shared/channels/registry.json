@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "channels": {
+    "bistoori": {
+      "name": "bistoori podcast",
+      "platform": "youtube",
+      "youtubeChannelId": "UCKIk_UQPNQRREkhPaLzfRCQ",
+      "language": "fa",
+      "privacyPolicy": "private_only"
+    }
+  },
+  "projects": {
+    "sepanj": "bistoori",
+    "bistoori plus": "bistoori"
+  }
+}

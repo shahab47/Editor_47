@@ -58,5 +58,5 @@ python scripts/env_config.py
 
 ### گام ۴ — شروع ادیت اپیزود جدید (مثلاً سپنج ۷)
 1. فایل `SKILL.md` را کامل بخوانید و برای درک جزئیات کدهای معماری (`A..F`) نگاهی به `docs/ROADMAP_TAXONOMY.md` بیندازید.
-2. در صورت وجود پلاگین ترنسکرایب **Scriptivox** (MCP) از آن برای ۹۰ دقیقهٔ اول (`seg_00..02.mp3`) و از خواندن مستقیم صوتی برای بخش انتهایی (`tail_*.mp3`) با تگ `[تپق: ...]` استفاده کنید.
+2. **تبدیل گفتار به متن (سیاست سراسری ۳-سطحی [`shared/docs/asr_policy.md`](../../shared/docs/asr_policy.md)):** به‌طور پیش‌فرض با `python shared/scripts/asr_transcribe.py transcribe "<seg_or_mix>" --lang fa` اجرا کنید: **۱) `TinyASR`** (اولویت اول، آفلاین و فوق‌سریع) ← در صورت ناتوانی **۲) مدل هوش مصنوعی فعال** (مثلاً Antigravity با `read_file` و ثبت `[تپق: ...]`) ← در صورت ناتوانی **۳) `Whisper`** محلی.
 3. مراحل ۷گانهٔ `SKILL.md` را به ترتیب اجرا کنید (`ep_init.py` -> ترنسکرایب -> `scan_fillers.py` برای گویندگان و مهمان‌ها -> `apply_edits.py` غیرمخرب -> `strip_bleed.py` شکل‌موجی -> `level_project.py` -> `verify_episode.py --phase-audit` + `sync_timecodes.py`).

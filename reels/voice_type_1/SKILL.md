@@ -44,10 +44,14 @@ python reels/voice_type_1/scripts/env_config.py --bootstrap
 # فاز ۱: آماده‌سازی پوستر و فایل صوتی (یا با پرچم‌های --username / --no-face-box / --no-effects)
 python reels/voice_type_1/scripts/prepare_reel.py --dir "<CLIP_DIR>"
 
-# فاز ۲: پیش‌نمایش سریع ۳ نقطه‌ای (ابتدا، وسط، انتها) و بررسی بصری با read_file
+# فاز ۲: پیش‌نمایش سریع ۳ نقطه‌ای (ابتدا، وسط، انتها) و بررسی بصری با read_file روی تک‌تصویر preview_reel_contact_sheet.jpg
 python reels/voice_type_1/scripts/render_reel.py --preview-only
 
-# فاز ۳: رندر نهایی ویدیو و بررسی verify_reel_*.jpg
+# فاز ۲.۵: دروازهٔ یک‌بارهٔ کالرگریدینگ (Opt-In — پیش از رندر نهایی، مطابق shared/docs/color_grading_policy.md)
+# پوسترهای آماده معمولاً از پیش رنگ‌بندی شده‌اند؛ فقط یک‌بار از کاربر بپرس و تصمیم را ثبت کن (در صورت رد: صفر سربار).
+python shared/scripts/color_grading_gate.py status --episode-dir "<CLIP_DIR>"
+
+# فاز ۳: رندر نهایی ویدیو و بررسی تک‌تصویر verify_reel_contact_sheet.jpg
 python reels/voice_type_1/scripts/render_reel.py
 ```
 

@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "skill": "sepanj-video",
+  "episode": "Episode 6",
+  "generated_at": "2026-12-19T04:45:01",
+  "project": {
+    "path": "D:\\Editor_47-main\\sepanj\\video\\Episode 6\\scratch\\visualizer_data.json",
+    "sha256": "ada5f35ac6805e52917550bf37e9470f262fe855e0ec896690518309260cd324",
+    "size": 17389257,
+    "mtime": "2026-12-19T04:45:01"
+  },
+  "structure": {
+    "inputs": [
+      {
+        "role": "psd",
+        "path": "D:\\Editor_47-main\\sepanj\\video\\Episode 6\\پلاس43-سپنج6-یوتیوب..psd",
+        "sha256": "85948e1579a0218a529ff100a435f97f7648d31db12334558450920413e2224f"
+      },
+      {
+        "role": "audio",
+        "path": "D:\\Editor_47-main\\sepanj\\video\\Episode 6\\sepanj 6 youtube Bounce.mp3",
+        "sha256": "d9c2e4ae5ee184e719b80aa6310578245fd137d4fe9d653766ec33dca5cef6b0"
+      },
+      {
+        "role": "config",
+        "path": "D:\\Editor_47-main\\sepanj\\video\\studio\\src\\runtime\\sepanj_config.json",
+        "sha256": "64403f8871f7ea882775a4f3727d9ad7be201f2a9786bcfa5d0bb0f2296abd03"
+      }
+    ],
+    "visualizer_frames": 235063,
+    "output": {
+      "path": "D:\\Editor_47-main\\sepanj\\video\\Episode 6\\podcast_ep6_full_1080p_1mbps.mp4",
+      "sha256": "83d6898753c55aca7e4ce16ede7ef4514254adef335cc7aa5dd08cbb202bdd12",
+      "size": 1116016489,
+      "duration_s": 7835.333,
+      "frames": 235060,
+      "target_frames": 235063
+    }
+  },
+  "last_ai_change": {
+    "time": "2026-12-19T17:51:20",
+    "stage": "render",
+    "tool": "render_sepanj.py",
+    "summary": "235060 frames / 1064.3 MB",
+    "sha256_after": "ada5f35ac6805e52917550bf37e9470f262fe855e0ec896690518309260cd324",
+    "sha256_before": "ada5f35ac6805e52917550bf37e9470f262fe855e0ec896690518309260cd324"
+  },
+  "last_human_change": null,
+  "pending_review": false,
+  "analysis_cache": {},
+  "notes": []
+}

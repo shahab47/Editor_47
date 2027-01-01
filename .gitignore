@@ -29,6 +29,18 @@ desktop.ini
 features_8k_*.json
 init_report*.json
 
+# 2.5. Secrets, Telegram API Keys/Sessions & OAuth Tokens (explicit defense-in-depth)
+connections_local/
+channels_local/
+**/connections_local/
+**/channels_local/
+*.session
+*.session-journal
+client_secrets*.json
+request.token
+.env
+.env.*
+
 # 3. Heavy Media & DAW Project Files (ignored EVERYWHERE by default...)
 *.wav
 *.mp3

@@ -59,6 +59,7 @@ def main() -> int:
     fps = int(cfg.get("fps", 30))
 
     if args.preview_only:
+        prev_paths = []
         for tag, frame in [("start", 5 * fps), ("mid", total_frames // 2), ("end", max(0, total_frames - 2 * fps))]:
             out_png = clip_dir / f"frame_test_reel_{tag}.png"
             raw_guard.assert_not_raw_output(str(out_png), scratch_dir=str(scratch_dir))
@@ -67,6 +68,20 @@ def main() -> int:
                 cwd=STUDIO_DIR,
             )
             print(f"Preview frame ready: {out_png}", flush=True)
+            if out_png.exists():
+                prev_paths.append(str(out_png))
+        try:
+            shared_dir = str(REEL_ROOT.parent.parent / "shared" / "scripts")
+            if shared_dir not in sys.path:
+                sys.path.insert(0, shared_dir)
+            import contact_sheet  # noqa: E402
+            sheet = clip_dir / "preview_reel_contact_sheet.jpg"
+            raw_guard.assert_not_raw_output(str(sheet), scratch_dir=str(scratch_dir))
+            built = contact_sheet.build_contact_sheet(prev_paths, str(sheet), cols=3, tile_w=420)
+            if built:
+                print(f"Preview contact sheet ready (read this single image): {built}", flush=True)
+        except Exception as exc:
+            print(f"[contact_sheet] skipped: {exc}", flush=True)
         return 0
 
     raw_guard.assert_not_raw_output(str(output_file), scratch_dir=str(scratch_dir))
@@ -96,6 +111,7 @@ def main() -> int:
     print(f"Verified Reel output: {actual_frames} / {total_frames} frames, {v_stream.get('width')}x{v_stream.get('height')}", flush=True)
 
     total_sec = total_frames // fps
+    v_paths = []
     for tag, sec in [("5s", min(5, total_sec // 2)), ("mid", total_sec // 2), ("end", max(1, total_sec - 2))]:
         out_jpg = clip_dir / f"verify_reel_{tag}.jpg"
         raw_guard.assert_not_raw_output(str(out_jpg), scratch_dir=str(scratch_dir))
@@ -105,6 +121,20 @@ def main() -> int:
             stderr=subprocess.PIPE,
         )
         print(f"Extracted verification frame: {out_jpg}", flush=True)
+        if out_jpg.exists():
+            v_paths.append(str(out_jpg))
+    try:
+        shared_dir = str(REEL_ROOT.parent.parent / "shared" / "scripts")
+        if shared_dir not in sys.path:
+            sys.path.insert(0, shared_dir)
+        import contact_sheet  # noqa: E402
+        sheet = clip_dir / "verify_reel_contact_sheet.jpg"
+        raw_guard.assert_not_raw_output(str(sheet), scratch_dir=str(scratch_dir))
+        built = contact_sheet.build_contact_sheet(v_paths, str(sheet), cols=3, tile_w=420)
+        if built:
+            print(f"Verification contact sheet ready (read this single image): {built}", flush=True)
+    except Exception as exc:
+        print(f"[contact_sheet] skipped: {exc}", flush=True)
 
     raw_check = raw_guard.verify_raw_manifest(str(scratch_dir))
     print(f"RAW INTEGRITY: {'OK' if raw_check['ok'] else 'WARN'} | checked={raw_check['checked']}", flush=True)
