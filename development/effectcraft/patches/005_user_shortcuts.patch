@@ -33,3 +33,16 @@ index 2d3996d..a530318 100644
          if !k.presets.iter().any(|p| p.name == k.active) {
              k.active = DEFAULT_PRESET.into();
          }
+diff --git a/crates/engine/src/tests/settings.rs b/crates/engine/src/tests/settings.rs
+index f9a9bd2..e2e6389 100644
+--- a/crates/engine/src/tests/settings.rs
++++ b/crates/engine/src/tests/settings.rs
+@@ -667,7 +667,7 @@ fn shortcut_presets_duplicate_rename_delete_export_import() {
+     s.execute("shortcuts.preset", json!({"op": "new", "name": "Mine"})).unwrap();
+     s.execute("shortcuts.set", json!({"command": "edit.undo", "keys": ["Cmd+Z", "F2"]})).unwrap();
+     s.execute("shortcuts.preset", json!({"op": "duplicate", "name": "Mine 2"})).unwrap();
+-    assert_eq!(s.keymaps.names(), vec![DEFAULT_PRESET, "Mine", "Mine 2"]);
++    assert_eq!(s.keymaps.names(), vec![DEFAULT_PRESET, "EffectCraft 47", "Mine", "Mine 2"]);
+     s.execute("shortcuts.preset", json!({"op": "rename", "name": "Mine 2", "newName": "Other"})).unwrap();
+     assert!(s.execute("shortcuts.preset", json!({"op": "delete", "name": DEFAULT_PRESET})).is_err());
+     let path = d.join("mine.json");

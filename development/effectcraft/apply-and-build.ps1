@@ -202,7 +202,7 @@ try {
             if ($Offline) { $baseArgs += "--offline" }
 
             $binFilter = @()
-            if ($TestFilter) { $binFilter += $TestFilter }
+            if ($TestFilter) { $binFilter += @($TestFilter -split '[,\s]+' | Where-Object { $_ }) }
             foreach ($s in $skips) { $binFilter += @("--skip", $s) }
 
             if ($tp -like '*-ui-egui') {
